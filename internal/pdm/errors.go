@@ -30,3 +30,21 @@ func NewTaskNotFoundError(id uuid.UUID) *TaskNotFoundError {
 func (p *TaskNotFoundError) Error() string {
 	return p.Message
 }
+
+type CircularDependencyFoundError struct {
+	PredecessorId uuid.UUID
+	SuccessorId   uuid.UUID
+	Message       string
+}
+
+func NewCircularDependencyFoundError(predecessorId uuid.UUID, successorId uuid.UUID) *CircularDependencyFoundError {
+	return &CircularDependencyFoundError{
+		PredecessorId: predecessorId,
+		SuccessorId:   successorId,
+		Message:       "Circular dependency found",
+	}
+}
+
+func (p *CircularDependencyFoundError) Error() string {
+	return p.Message
+}
