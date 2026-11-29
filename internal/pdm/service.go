@@ -89,6 +89,10 @@ func (s *Service) AddTask(projectId uuid.UUID, task Task) error {
 		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
 			return NewProjectNotFoundError(projectId)
 		}
+		project, ok = s.projects[projectId]
+		if !ok {
+			panic("failed to load project from store")
+		}
 	}
 	if _, ok := s.activities[task.id]; !ok {
 		s.activities[task.id] = project.AddActivity(activity.New(task))
@@ -108,6 +112,10 @@ func (s *Service) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	if !ok {
 		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
 			return NewProjectNotFoundError(projectId)
+		}
+		project, ok = s.projects[projectId]
+		if !ok {
+			panic("failed to load project from store")
 		}
 	}
 	if _, ok := s.activities[taskId]; ok {
@@ -130,6 +138,10 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	if !ok {
 		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
 			return NewProjectNotFoundError(projectId)
+		}
+		project, ok = s.projects[projectId]
+		if !ok {
+			panic("failed to load project from store")
 		}
 	}
 
