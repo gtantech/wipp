@@ -1,6 +1,7 @@
 package pdm
 
 import (
+	"maps"
 	"slices"
 	"testing"
 )
@@ -24,11 +25,11 @@ func TestKeysNotInMap(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 
-	if got, want := slices.Contains(keysDiff, 2), true; got != want {
+	if got, want := slices.Contains(slices.Collect(maps.Keys(keysDiff)), 2), true; got != want {
 		t.Errorf("got %v, want %v", got, want)
 	}
 
-	if got, want := slices.Contains(keysDiff, 5), true; got != want {
+	if got, want := slices.Contains(slices.Collect(maps.Keys(keysDiff)), 5), true; got != want {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
