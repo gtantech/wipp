@@ -31,6 +31,19 @@ func (p *TaskNotFoundError) Error() string {
 	return p.Message
 }
 
+type DuplicateTaskError struct {
+	Id      uuid.UUID
+	Message string
+}
+
+func NewDuplicateTaskError(id uuid.UUID) *DuplicateTaskError {
+	return &DuplicateTaskError{Id: id, Message: fmt.Sprintf("Task already exists for id: %v", id)}
+}
+
+func (p *DuplicateTaskError) Error() string {
+	return p.Message
+}
+
 type CircularDependencyFoundError struct {
 	PredecessorId uuid.UUID
 	SuccessorId   uuid.UUID
