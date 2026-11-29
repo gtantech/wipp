@@ -30,26 +30,37 @@ type Service struct {
 // loadPdmFromStore returns ProjectNotFoundError if projectId is not found or CircularDependencyFoundError if a circular dependency is loaded.
 func (s *Service) loadPdmFromStore(projectId uuid.UUID, store Store) error {
 	project := pdm.New[Task]()
+
+	tasks, err := store.FindAllActivities(projectId)
+	if err != nil {
+		return err
+	}
+
+	for _, task := range tasks {
+		a := project.AddActivity(activity.New(task))
+		if _, ok := s.activities[task.id]; !ok {
+			s.activities[task.id] = a
+		}
+	}
+
 	dependencies, err := store.FindAllDependencies(projectId)
 	if err != nil {
 		return err
 	}
 
 	for _, dependency := range dependencies {
-
-		predecessor := activity.New(dependency.Predecessor)
-		successor := activity.New(dependency.Successor)
+		predecessor := s.activities[dependency.Predecessor.id]
+		successor := s.activities[dependency.Successor.id]
 		project.AddDependency(
 			predecessor,
 			successor,
 			relationship.New(enums.RelationshipType(dependency.Relationship)))
 
-		if _, ok := s.activities[dependency.Successor.id]; !ok {
-			s.activities[dependency.Successor.id] = successor
-		}
 		if _, ok := s.taskDependencies[dependency.Successor.id]; !ok {
 			s.taskDependencies[dependency.Successor.id] = make([]uuid.UUID, 0)
 		}
+
+		s.taskDependencies[dependency.Successor.id] = append(s.taskDependencies[dependency.Successor.id], predecessor.Data().id)
 	}
 
 	//check for no circular dependencies

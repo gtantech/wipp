@@ -23,6 +23,10 @@ type Store interface {
 	//FindAllDependencies returns all dependencies associated with a projectId.
 	//FindAllDependencies returns ProjectNotFoundError if projectId is not found.
 	FindAllDependencies(projectId uuid.UUID) ([]Dependency, error)
+
+	//FindAllActivities returns all activities associated with the projectId.
+	//FindAllActivities returns ProjectNotFoundError if projectId is not found.
+	FindAllActivities(projectId uuid.UUID) ([]Task, error)
 }
 
 type Dependency struct {
