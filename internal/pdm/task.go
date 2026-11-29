@@ -7,11 +7,11 @@ import (
 	"github.com/gtantech/pdm/activity"
 )
 
-type task struct {
+type Task struct {
 	id uuid.UUID
 	activity.Data
 }
 
-func NewTask(id uuid.UUID, duration time.Duration) *task {
-	return &task{id: id, Data: activity.NewData(duration)}
+func NewTask(id uuid.UUID, duration time.Duration) *Task {
+	return &Task{id: id, Data: activity.NewData(duration)}
 }
