@@ -12,19 +12,17 @@ import (
 
 func New(store Store) *Service {
 	s := &Service{
-		store:            store,
-		projects:         make(map[uuid.UUID]pdm.PDM[Task]),
-		activities:       make(map[uuid.UUID]activity.Activity[Task]),
-		taskDependencies: make(map[uuid.UUID][]uuid.UUID),
+		store:      store,
+		projects:   make(map[uuid.UUID]pdm.PDM[Task]),
+		activities: make(map[uuid.UUID]activity.Activity[Task]),
 	}
 	return s
 }
 
 type Service struct {
-	store            Store
-	projects         map[uuid.UUID]pdm.PDM[Task]
-	activities       map[uuid.UUID]activity.Activity[Task]
-	taskDependencies map[uuid.UUID][]uuid.UUID
+	store      Store
+	projects   map[uuid.UUID]pdm.PDM[Task]
+	activities map[uuid.UUID]activity.Activity[Task]
 }
 
 // loadPdmFromStore returns ProjectNotFoundError if projectId is not found or CircularDependencyFoundError if a circular dependency is loaded.
@@ -54,13 +52,8 @@ func (s *Service) loadPdmFromStore(projectId uuid.UUID, store Store) error {
 		project.AddDependency(
 			predecessor,
 			successor,
-			relationship.New(enums.RelationshipType(dependency.Relationship)))
-
-		if _, ok := s.taskDependencies[dependency.Successor.id]; !ok {
-			s.taskDependencies[dependency.Successor.id] = make([]uuid.UUID, 0)
-		}
-
-		s.taskDependencies[dependency.Successor.id] = append(s.taskDependencies[dependency.Successor.id], predecessor.Data().id)
+			relationship.New(enums.RelationshipType(dependency.Relationship)),
+		)
 	}
 
 	//check for no circular dependencies
@@ -85,7 +78,6 @@ func (s *Service) RemoveProjectFromService(projectId uuid.UUID) error {
 
 	for a := range project.Activities() {
 		delete(s.activities, a.Data().id)
-		delete(s.taskDependencies, a.Data().id)
 	}
 
 	delete(s.projects, projectId)
@@ -107,7 +99,6 @@ func (s *Service) AddTask(projectId uuid.UUID, task Task) error {
 	}
 	if _, ok := s.activities[task.id]; !ok {
 		s.activities[task.id] = project.AddActivity(activity.New(task))
-		s.taskDependencies[task.id] = make([]uuid.UUID, 0)
 		if err := s.store.AddTask(projectId, task); err != nil {
 			return err
 		}
@@ -131,7 +122,6 @@ func (s *Service) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	}
 	if _, ok := s.activities[taskId]; ok {
 		project.RemoveActivity(s.activities[taskId])
-		delete(s.taskDependencies, taskId)
 		delete(s.activities, taskId)
 		if err := s.store.RemoveTask(projectId, taskId); err != nil {
 			return err
@@ -169,8 +159,8 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	}
 
 	internalDependencies := make(map[uuid.UUID]struct{})
-	for i := range len(s.taskDependencies[successorTaskId]) {
-		dependencyId := s.taskDependencies[successorTaskId][i]
+	for predecessor := range project.IncomingDependencies(s.activities[successorTaskId]) {
+		dependencyId := predecessor.Data().id
 		internalDependencies[dependencyId] = struct{}{}
 	}
 
