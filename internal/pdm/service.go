@@ -100,6 +100,7 @@ func (s *Service) AddTask(projectId uuid.UUID, task Task) error {
 	if _, ok := s.activities[task.id]; !ok {
 		s.activities[task.id] = project.AddActivity(activity.New(task))
 		if err := s.store.AddTask(projectId, task); err != nil {
+			project.RemoveActivity(s.activities[task.id])
 			return err
 		}
 	} else {
@@ -122,10 +123,11 @@ func (s *Service) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	}
 	if _, ok := s.activities[taskId]; ok {
 		project.RemoveActivity(s.activities[taskId])
-		delete(s.activities, taskId)
 		if err := s.store.RemoveTask(projectId, taskId); err != nil {
+			project.AddActivity(s.activities[taskId])
 			return err
 		}
+		delete(s.activities, taskId)
 	} else {
 		return NewTaskNotFoundError(taskId)
 	}
@@ -158,14 +160,15 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 		trueDependencies[dependencyId] = struct{}{}
 	}
 
-	internalDependencies := make(map[uuid.UUID]struct{})
-	for predecessor := range project.IncomingDependencies(s.activities[successorTaskId]) {
-		dependencyId := predecessor.Data().id
-		internalDependencies[dependencyId] = struct{}{}
+	internalPredecessors := make(map[uuid.UUID]struct{})
+	internalPredecessorRelationships := make(map[uuid.UUID]relationship.Relationship)
+	for predecessor, relationship := range project.IncomingDependencies(s.activities[successorTaskId]) {
+		internalPredecessors[predecessor.Data().id] = struct{}{}
+		internalPredecessorRelationships[predecessor.Data().id] = relationship
 	}
 
-	taskIdToRemove := keysNotInMap(trueDependencies, internalDependencies) //return the keys in internalDependencies that do not exist in trueDependencies to determine what keys to remove
-	taskIdToAdd := keysNotInMap(internalDependencies, trueDependencies)    //return the keys in trueDependencies that do not exist in internalDependencies to determine what keys to add
+	taskIdToRemove := keysNotInMap(trueDependencies, internalPredecessors) //return the keys in internalDependencies that do not exist in trueDependencies to determine what keys to remove
+	taskIdToAdd := keysNotInMap(internalPredecessors, trueDependencies)    //return the keys in trueDependencies that do not exist in internalDependencies to determine what keys to add
 
 	//update internal cached project
 
@@ -179,6 +182,12 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 
 	//check for no circular dependencies
 	if err := project.UpdateActivityTimestamps(); err != nil {
+		for k := range taskIdToAdd {
+			project.RemoveDependency(s.activities[k], successor)
+		}
+		for k := range taskIdToRemove {
+			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
+		}
 		var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 		if errors.As(err, &e) {
 			return NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id)
@@ -186,19 +195,36 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	}
 
 	//save new state to store
-	for k := range taskIdToRemove {
-		err := s.store.RemoveDependency(successorTaskId, k)
-		if err != nil {
-			return err
+	if err := s.store.RemoveDependencies(func() []SuccessorPredecessorIdPair {
+		dependencies := []SuccessorPredecessorIdPair{}
+		for k := range taskIdToRemove {
+			dependencies = append(dependencies, SuccessorPredecessorIdPair{SuccessorId: successorTaskId, PredecessorId: k})
 		}
+		return dependencies
+	}()); err != nil {
+		for k := range taskIdToAdd {
+			project.RemoveDependency(s.activities[k], successor)
+		}
+		for k := range taskIdToRemove {
+			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
+		}
+		return err
 	}
 
-	for k := range taskIdToAdd {
-		err := s.store.AddDependency(successorTaskId, k, FS)
-		if err != nil {
-			return err
+	if err := s.store.AddDependencies(func() []SuccessorPredecessorRelationshipIdPair {
+		dependencies := []SuccessorPredecessorRelationshipIdPair{}
+		for k := range taskIdToAdd {
+			dependencies = append(dependencies, SuccessorPredecessorRelationshipIdPair{SuccessorId: successorTaskId, PredecessorId: k, Relationship: FS})
 		}
+		return dependencies
+	}()); err != nil {
+		for k := range taskIdToAdd {
+			project.RemoveDependency(s.activities[k], successor)
+		}
+		for k := range taskIdToRemove {
+			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
+		}
+		return err
 	}
-
 	return nil
 }

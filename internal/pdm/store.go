@@ -14,11 +14,11 @@ type Store interface {
 
 	//Removes the dependency between the successor task and predecessor task.
 	//RemoveDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.
-	RemoveDependency(successorTaskId uuid.UUID, predecessorTaskId uuid.UUID) error
+	RemoveDependencies(dependencies []SuccessorPredecessorIdPair) error
 
 	//Adds a dependency between the successor task and predecessor task
 	//AddDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.
-	AddDependency(successorTaskId uuid.UUID, predecessorTaskId uuid.UUID, relationship RelationshipType) error
+	AddDependencies(dependencies []SuccessorPredecessorRelationshipIdPair) error
 
 	//FindAllDependencies returns all dependencies associated with a projectId.
 	//FindAllDependencies returns ProjectNotFoundError if projectId is not found.
@@ -33,4 +33,14 @@ type Dependency struct {
 	Successor    Task
 	Predecessor  Task
 	Relationship RelationshipType
+}
+
+type SuccessorPredecessorIdPair struct {
+	SuccessorId   uuid.UUID
+	PredecessorId uuid.UUID
+}
+type SuccessorPredecessorRelationshipIdPair struct {
+	SuccessorId   uuid.UUID
+	PredecessorId uuid.UUID
+	Relationship  RelationshipType
 }
