@@ -166,7 +166,7 @@ func TestRemoveTask(t *testing.T) {
 	service := New(store)
 
 	//test remove task does not throw error
-	if err := service.RemoveTask(projectId, task1.id); err != nil {
+	if err := service.RemoveTaskFromService(projectId, task1.id); err != nil {
 		t.Errorf("unexpected error occurred")
 	}
 
