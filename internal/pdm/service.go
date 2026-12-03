@@ -25,8 +25,8 @@ type Service struct {
 	activities map[uuid.UUID]activity.Activity[Task]
 }
 
-// loadPdmFromStore returns ProjectNotFoundError if projectId is not found or CircularDependencyFoundError if a circular dependency is loaded.
-func (s *Service) loadPdmFromStore(projectId uuid.UUID, store Store) error {
+// GetPdmFromStore returns ProjectNotFoundError if projectId is not found or CircularDependencyFoundError if a circular dependency is loaded.
+func (s *Service) GetPdmFromStore(projectId uuid.UUID, store Store) error {
 	project := pdm.New[Task]()
 
 	tasks, err := store.FindAllActivities(projectId)
@@ -89,7 +89,7 @@ func (s *Service) RemoveProjectFromService(projectId uuid.UUID) error {
 func (s *Service) AddExistingTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	project, ok := s.projects[projectId]
 	if !ok {
-		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
 			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 			if errors.As(err, &e) {
 				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
@@ -118,7 +118,7 @@ func (s *Service) AddExistingTask(projectId uuid.UUID, taskId uuid.UUID) error {
 func (s *Service) RemoveTaskFromService(projectId uuid.UUID, taskId uuid.UUID) error {
 	project, ok := s.projects[projectId]
 	if !ok {
-		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
 			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 			if errors.As(err, &e) {
 				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
@@ -144,7 +144,7 @@ func (s *Service) RemoveTaskFromService(projectId uuid.UUID, taskId uuid.UUID) e
 func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.UUID, predecessorTaskIds []uuid.UUID) error {
 	project, ok := s.projects[projectId]
 	if !ok {
-		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
 			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 			if errors.As(err, &e) {
 				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
@@ -243,7 +243,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 func (s *Service) Predecessors(projectId uuid.UUID, successorTaskId uuid.UUID) ([]Task, error) {
 	project, ok := s.projects[projectId]
 	if !ok {
-		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
 			return nil, NewProjectNotFoundError(projectId)
 		}
 		project, ok = s.projects[projectId]

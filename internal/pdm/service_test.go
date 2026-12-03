@@ -70,8 +70,8 @@ func TestRemoveProjectFromService(t *testing.T) {
 		return []Dependency{}, nil
 	}
 	service := New(store)
-	service.loadPdmFromStore(projectId1, store)
-	service.loadPdmFromStore(projectId2, store)
+	service.GetPdmFromStore(projectId1, store)
+	service.GetPdmFromStore(projectId2, store)
 
 	if got, want := len(service.activities), 2; got != want {
 		t.Errorf("got %v, want %v", got, want)
