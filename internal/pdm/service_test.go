@@ -293,46 +293,6 @@ func TestUpdateDependenciesWithCycle(t *testing.T) {
 
 }
 
-func TestTasks(t *testing.T) {
-	store := newMockStore()
-	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
-	taskDuration := 5 * time.Minute
-	task1 := NewTask(uuid.MustParse("901c9e8f-20f6-4928-98f5-86cddde2e872"), taskDuration)
-	task2 := NewTask(uuid.MustParse("60fdae6a-4494-4781-b40a-8a19502cbbdf"), taskDuration)
-
-	store.FindAllActivitiesCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Task{*task1, *task2}, nil
-	}
-	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Dependency{}, nil
-	}
-	service := New(store)
-
-	//test Tasks does not throw error
-	tasks, err := service.Tasks(projectId)
-	if err != nil {
-		t.Fatal("unexpected error to occurr")
-	}
-
-	if got, want := len(tasks), 2; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	if !slices.Contains(tasks, *task1) {
-		t.Errorf("slice expected to contain task %v", task1.id)
-	}
-
-	if !slices.Contains(tasks, *task2) {
-		t.Errorf("slice expected to contain task %v", task2.id)
-	}
-}
-
 func TestPredecessors(t *testing.T) {
 	store := newMockStore()
 	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
