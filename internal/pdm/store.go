@@ -42,4 +42,5 @@ type SuccessorPredecessorRelationshipIdPair struct {
 	SuccessorId   uuid.UUID
 	PredecessorId uuid.UUID
 	Relationship  RelationshipType
+	Lag           time.Duration
 }

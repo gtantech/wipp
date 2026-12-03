@@ -223,7 +223,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	if err := s.store.AddDependencies(func() []SuccessorPredecessorRelationshipIdPair {
 		dependencies := []SuccessorPredecessorRelationshipIdPair{}
 		for k := range taskIdToAdd {
-			dependencies = append(dependencies, SuccessorPredecessorRelationshipIdPair{SuccessorId: successorTaskId, PredecessorId: k, Relationship: FS})
+			dependencies = append(dependencies, SuccessorPredecessorRelationshipIdPair{SuccessorId: successorTaskId, PredecessorId: k, Relationship: FS, Lag: 0})
 		}
 		return dependencies
 	}()); err != nil {
