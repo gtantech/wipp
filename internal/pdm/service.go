@@ -255,3 +255,25 @@ func (s *Service) Predecessors(projectId uuid.UUID, successorTaskId uuid.UUID) (
 
 	return predecessors, nil
 }
+
+// Tasks will return all tasks associated with the project id.
+// Tasks returns ProjectNotFoundError.
+func (s *Service) Tasks(projectId uuid.UUID) ([]Task, error) {
+	project, ok := s.projects[projectId]
+	if !ok {
+		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+			return nil, NewProjectNotFoundError(projectId)
+		}
+		project, ok = s.projects[projectId]
+		if !ok {
+			panic("failed to load project from store")
+		}
+	}
+
+	tasks := []Task{}
+	for a := range project.Activities() {
+		tasks = append(tasks, a.Data())
+	}
+
+	return tasks, nil
+}
