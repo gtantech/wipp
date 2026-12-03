@@ -32,6 +32,7 @@ type Dependency struct {
 	Successor    Task
 	Predecessor  Task
 	Relationship RelationshipType
+	Lag          time.Duration
 }
 
 type SuccessorPredecessorIdPair struct {
