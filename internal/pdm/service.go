@@ -85,8 +85,8 @@ func (s *Service) RemoveProjectFromService(projectId uuid.UUID) error {
 	return nil
 }
 
-// AddTask returns ProjectNotFoundError if projectId is not found and returns DuplicateTaskError if caller adds a duplicate task id.
-func (s *Service) AddTask(projectId uuid.UUID, task Task) error {
+// AddExistingTask returns ProjectNotFoundError if projectId is not found, returns DuplicateTaskError if caller adds a duplicate task id, and returns TaskNotFoundError if the task does not exist.
+func (s *Service) AddExistingTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	project, ok := s.projects[projectId]
 	if !ok {
 		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
@@ -101,14 +101,15 @@ func (s *Service) AddTask(projectId uuid.UUID, task Task) error {
 			panic("failed to load project from store")
 		}
 	}
-	if _, ok := s.activities[task.id]; !ok {
-		s.activities[task.id] = project.AddActivity(activity.New(task))
-		if err := s.store.AddTask(projectId, task); err != nil {
-			project.RemoveActivity(s.activities[task.id])
-			return err
+	if _, ok := s.activities[taskId]; !ok {
+		taskDuration, err := s.store.FindTaskDuration(taskId)
+		if err != nil {
+			return NewTaskNotFoundError(taskId)
 		}
+		task := NewTask(taskId, taskDuration)
+		s.activities[taskId] = project.AddActivity(activity.New(*task))
 	} else {
-		return NewDuplicateTaskError(task.id)
+		return NewDuplicateTaskError(taskId)
 	}
 	return nil
 }

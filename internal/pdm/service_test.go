@@ -19,7 +19,6 @@ func newMockStore() *mockStore {
 
 type mockStore struct {
 	AddDependenciesCallback     func(dependencies []SuccessorPredecessorRelationshipIdPair) error
-	AddTaskCallback             func(projectId uuid.UUID, task Task) error
 	FindAllDependenciesCallback func(projectId uuid.UUID) ([]Dependency, error)
 	RemoveDependenciesCallback  func(dependencies []SuccessorPredecessorIdPair) error
 	RemoveTaskCallback          func(projectId uuid.UUID, taskId uuid.UUID) error
@@ -45,11 +44,6 @@ func (m *mockStore) RemoveDependencies(dependencies []SuccessorPredecessorIdPair
 // FindAllActivities implements [Store].
 func (m *mockStore) FindAllActivities(projectId uuid.UUID) ([]Task, error) {
 	return m.FindAllActivitiesCallback(projectId)
-}
-
-// AddTask implements [Store].
-func (m *mockStore) AddTask(projectId uuid.UUID, task Task) error {
-	return m.AddTaskCallback(projectId, task)
 }
 
 // FindAllDependencies implements [Store].
@@ -129,30 +123,17 @@ func TestAddTask(t *testing.T) {
 		}
 		return []Dependency{}, nil
 	}
-	addTaskCallbackCalled := false
-	store.AddTaskCallback = func(gotProjectId uuid.UUID, gotTask Task) error {
-		addTaskCallbackCalled = true
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
+	store.FindTaskDurationCallback = func(gotTaskId uuid.UUID) (time.Duration, error) {
+		if gotTaskId != taskId {
+			t.Fatalf("got %v, want %v", gotTaskId, taskId)
 		}
-		if gotTask.id != taskId {
-			t.Fatalf("got %v, want %v", gotTask.id, taskId)
-		}
-		if gotTask.Duration() != taskDuration {
-			t.Fatalf("got %v, want %v", gotTask.Duration(), taskDuration)
-		}
-		return nil
+		return taskDuration, nil
 	}
 	service := New(store)
 
 	//test add task does not throw error
-	if err := service.AddTask(projectId, *NewTask(taskId, taskDuration)); err != nil {
+	if err := service.AddExistingTask(projectId, taskId); err != nil {
 		t.Errorf("unexpected error occurred")
-	}
-
-	//test store.AddTask is called
-	if !addTaskCallbackCalled {
-		t.Errorf("expected store.AddTask to be called")
 	}
 
 	//test add task adds to activity cache
