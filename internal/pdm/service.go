@@ -114,7 +114,7 @@ func (s *Service) AddExistingTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	return nil
 }
 
-// AddTask returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId does not exist.
+// RemoveTask returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId does not exist.
 func (s *Service) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	project, ok := s.projects[projectId]
 	if !ok {
