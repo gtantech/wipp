@@ -228,3 +228,30 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	}
 	return nil
 }
+
+// Predecessors will return all predecessor tasks to the successorTaskId
+// Predecessors returns ProjectNotFoundError, TaskNotFoundError.
+func (s *Service) Predecessors(projectId uuid.UUID, successorTaskId uuid.UUID) ([]Task, error) {
+	project, ok := s.projects[projectId]
+	if !ok {
+		if err := s.loadPdmFromStore(projectId, s.store); err != nil {
+			return nil, NewProjectNotFoundError(projectId)
+		}
+		project, ok = s.projects[projectId]
+		if !ok {
+			panic("failed to load project from store")
+		}
+	}
+
+	successor, ok := s.activities[successorTaskId]
+	if !ok {
+		return nil, NewTaskNotFoundError(successorTaskId)
+	}
+
+	predecessors := []Task{}
+	for p := range project.IncomingDependencies(successor) {
+		predecessors = append(predecessors, p.Data())
+	}
+
+	return predecessors, nil
+}
