@@ -52,7 +52,7 @@ func (s *Service) loadPdmFromStore(projectId uuid.UUID, store Store) error {
 		project.AddDependency(
 			predecessor,
 			successor,
-			relationship.New(enums.RelationshipType(dependency.Relationship)),
+			relationship.NewWithLag(enums.RelationshipType(dependency.Relationship), dependency.Lag),
 		)
 	}
 
