@@ -132,10 +132,6 @@ func (s *Service) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
 	}
 	if _, ok := s.activities[taskId]; ok {
 		project.RemoveActivity(s.activities[taskId])
-		if err := s.store.RemoveTask(projectId, taskId); err != nil {
-			project.AddActivity(s.activities[taskId])
-			return err
-		}
 		delete(s.activities, taskId)
 	} else {
 		return NewTaskNotFoundError(taskId)

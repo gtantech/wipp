@@ -7,10 +7,6 @@ import (
 
 // Store is an stores relevant data concerning the PDM service
 type Store interface {
-	//Removes the task from and all dependency links to the removed task from the store.
-	//RemoveTask returns ProjectNotFoundError if projectId is not found and returns TaskNotFoundError if taskId is not found.
-	RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error
-
 	//Removes the dependency between the successor task and predecessor task.
 	//RemoveDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.
 	RemoveDependencies(dependencies []SuccessorPredecessorIdPair) error

@@ -21,7 +21,6 @@ type mockStore struct {
 	AddDependenciesCallback     func(dependencies []SuccessorPredecessorRelationshipIdPair) error
 	FindAllDependenciesCallback func(projectId uuid.UUID) ([]Dependency, error)
 	RemoveDependenciesCallback  func(dependencies []SuccessorPredecessorIdPair) error
-	RemoveTaskCallback          func(projectId uuid.UUID, taskId uuid.UUID) error
 	FindAllActivitiesCallback   func(projectId uuid.UUID) ([]Task, error)
 	FindTaskDurationCallback    func(taskId uuid.UUID) (time.Duration, error)
 }
@@ -49,11 +48,6 @@ func (m *mockStore) FindAllActivities(projectId uuid.UUID) ([]Task, error) {
 // FindAllDependencies implements [Store].
 func (m *mockStore) FindAllDependencies(projectId uuid.UUID) ([]Dependency, error) {
 	return m.FindAllDependenciesCallback(projectId)
-}
-
-// RemoveTask implements [Store].
-func (m *mockStore) RemoveTask(projectId uuid.UUID, taskId uuid.UUID) error {
-	return m.RemoveTaskCallback(projectId, taskId)
 }
 
 func TestRemoveProjectFromService(t *testing.T) {
@@ -168,28 +162,12 @@ func TestRemoveTask(t *testing.T) {
 		}
 		return []Dependency{{Successor: *task1, Predecessor: *task2, Relationship: FS}}, nil
 	}
-	removeTaskCallbackCalled := false
-	store.RemoveTaskCallback = func(gotProjectId, gotTaskId uuid.UUID) error {
-		removeTaskCallbackCalled = true
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		if gotTaskId != task1.id {
-			t.Fatalf("got %v, want %v", gotTaskId, task1.id)
-		}
-		return nil
-	}
 
 	service := New(store)
 
 	//test remove task does not throw error
 	if err := service.RemoveTask(projectId, task1.id); err != nil {
 		t.Errorf("unexpected error occurred")
-	}
-
-	//test store.RemoveTask is called
-	if !removeTaskCallbackCalled {
-		t.Errorf("expected store.RemoveTask to be called")
 	}
 
 	//test activity map key size is 1 after removal
