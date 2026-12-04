@@ -2,8 +2,6 @@ package pdm
 
 import (
 	"errors"
-	"maps"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -50,137 +48,6 @@ func (m *mockStore) FindAllDependencies(projectId uuid.UUID) ([]Dependency, erro
 	return m.FindAllDependenciesCallback(projectId)
 }
 
-func TestRemoveProjectFromService(t *testing.T) {
-	store := newMockStore()
-	projectId1 := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
-	projectId2 := uuid.MustParse("e50252c9-dd99-4f29-b71d-d6100699a4f4")
-	taskDuration := 5 * time.Minute
-	task1 := NewTask(uuid.MustParse("901c9e8f-20f6-4928-98f5-86cddde2e872"), taskDuration)
-	task2 := NewTask(uuid.MustParse("60fdae6a-4494-4781-b40a-8a19502cbbdf"), taskDuration)
-	store.FindAllActivitiesCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
-		switch gotProjectId {
-		case projectId1:
-			return []Task{*task1}, nil
-		case projectId2:
-			return []Task{*task2}, nil
-		}
-		panic("unknown project id")
-	}
-	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
-		return []Dependency{}, nil
-	}
-	service := New(store)
-	service.GetPdmFromStore(projectId1, store)
-	service.GetPdmFromStore(projectId2, store)
-
-	if got, want := len(service.activities), 2; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	if got, want := len(service.projects), 2; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	service.RemoveProjectFromService(projectId1)
-
-	if got, want := len(service.activities), 1; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	if got, want := len(service.projects), 1; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	if _, ok := service.activities[task2.id]; !ok {
-		t.Errorf("expected task id %v to exist", task2.id)
-	}
-
-	if _, ok := service.projects[projectId2]; !ok {
-		t.Errorf("expected project id %v to exist", projectId2)
-	}
-}
-
-func TestAddTask(t *testing.T) {
-	store := newMockStore()
-	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
-	taskId := uuid.MustParse("901c9e8f-20f6-4928-98f5-86cddde2e872")
-	taskDuration := 5 * time.Minute
-	store.FindAllActivitiesCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Task{}, nil
-	}
-	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Dependency{}, nil
-	}
-	store.FindTaskDurationCallback = func(gotTaskId uuid.UUID) (time.Duration, error) {
-		if gotTaskId != taskId {
-			t.Fatalf("got %v, want %v", gotTaskId, taskId)
-		}
-		return taskDuration, nil
-	}
-	service := New(store)
-
-	//test add task does not throw error
-	if err := service.AddExistingTask(projectId, taskId); err != nil {
-		t.Errorf("unexpected error occurred")
-	}
-
-	//test add task adds to activity cache
-	if !slices.Contains(slices.Collect(maps.Keys(service.activities)), taskId) {
-		t.Errorf("activity with id %v not in activity map", taskId)
-	}
-
-	//test cache got created properly
-	if got, want := service.activities[taskId].Data().id, taskId; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-	if got, want := service.activities[taskId].Data().Duration(), taskDuration; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-func TestRemoveTask(t *testing.T) {
-	store := newMockStore()
-	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
-	taskDuration := 5 * time.Minute
-	task1 := NewTask(uuid.MustParse("901c9e8f-20f6-4928-98f5-86cddde2e872"), taskDuration)
-	task2 := NewTask(uuid.MustParse("60fdae6a-4494-4781-b40a-8a19502cbbdf"), taskDuration)
-	store.FindAllActivitiesCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Task{*task1, *task2}, nil
-	}
-	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Dependency{{Successor: *task1, Predecessor: *task2, Relationship: FS}}, nil
-	}
-
-	service := New(store)
-
-	//test remove task does not throw error
-	if err := service.RemoveTaskFromService(projectId, task1.id); err != nil {
-		t.Errorf("unexpected error occurred")
-	}
-
-	//test activity map key size is 1 after removal
-	if got, want := len(service.activities), 1; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	//test remove task removes activity from cache
-	if slices.Contains(slices.Collect(maps.Keys(service.activities)), task1.id) {
-		t.Errorf("unexpected activity with id %v in activity map", task1.id)
-	}
-}
-
 func TestUpdateDependencies(t *testing.T) {
 	store := newMockStore()
 	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
@@ -194,11 +61,12 @@ func TestUpdateDependencies(t *testing.T) {
 		}
 		return []Task{*task1, *task2}, nil
 	}
+	findAllDependenciesCallbackResult := []Dependency{}
 	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
 		if gotProjectId != projectId {
 			t.Fatalf("got %v, want %v", gotProjectId, projectId)
 		}
-		return []Dependency{}, nil
+		return findAllDependenciesCallbackResult, nil
 	}
 	store.AddDependenciesCallback = func(dependencies []SuccessorPredecessorRelationshipIdPair) error {
 		if len(dependencies) != 1 {
@@ -224,10 +92,13 @@ func TestUpdateDependencies(t *testing.T) {
 	//test UpdateDependencies does not throw error
 	if err := service.UpdateDependencies(projectId, task1.id, []uuid.UUID{task2.id}); err != nil {
 		t.Errorf("unexpected error occurred. encountered error: %v", err)
+	} else {
+		findAllDependenciesCallbackResult = []Dependency{{Successor: *task1, Predecessor: *task2, Relationship: FS}}
 	}
 
 	dependencies := []activity.Activity[Task]{}
-	for a := range service.projects[projectId].IncomingDependencies(service.activities[task1.id]) {
+	project, activities, _ := service.GetPdmFromStore(projectId, store)
+	for a := range project.IncomingDependencies(activities[task1.id]) {
 		dependencies = append(dependencies, a)
 	}
 
@@ -290,42 +161,4 @@ func TestUpdateDependenciesWithCycle(t *testing.T) {
 			t.Errorf("expected circular error, got %v", err)
 		}
 	}
-
-}
-
-func TestPredecessors(t *testing.T) {
-	store := newMockStore()
-	projectId := uuid.MustParse("a1ce71fe-c0e3-4821-97b2-3a3c6147caaa")
-	taskDuration := 5 * time.Minute
-	task1 := NewTask(uuid.MustParse("901c9e8f-20f6-4928-98f5-86cddde2e872"), taskDuration)
-	task2 := NewTask(uuid.MustParse("60fdae6a-4494-4781-b40a-8a19502cbbdf"), taskDuration)
-
-	store.FindAllActivitiesCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Task{*task1, *task2}, nil
-	}
-	store.FindAllDependenciesCallback = func(gotProjectId uuid.UUID) ([]Dependency, error) {
-		if gotProjectId != projectId {
-			t.Fatalf("got %v, want %v", gotProjectId, projectId)
-		}
-		return []Dependency{{Successor: *task2, Predecessor: *task1, Relationship: FS}}, nil
-	}
-	service := New(store)
-
-	//test Predecessors does not throw error
-	predecessor, err := service.Predecessors(projectId, task2.id)
-	if err != nil {
-		t.Fatal("unexpected error to occurr")
-	}
-
-	if got, want := len(predecessor), 1; got != want {
-		t.Errorf("got %v, want %v", got, want)
-	}
-
-	if !slices.Contains(predecessor, *task1) {
-		t.Errorf("slice expected to contain task %v", task1.id)
-	}
-
 }

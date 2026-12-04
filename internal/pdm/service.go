@@ -12,43 +12,40 @@ import (
 
 func New(store Store) *Service {
 	s := &Service{
-		store:      store,
-		projects:   make(map[uuid.UUID]pdm.PDM[Task]),
-		activities: make(map[uuid.UUID]activity.Activity[Task]),
+		store: store,
 	}
 	return s
 }
 
 type Service struct {
-	store      Store
-	projects   map[uuid.UUID]pdm.PDM[Task]
-	activities map[uuid.UUID]activity.Activity[Task]
+	store Store
 }
 
 // GetPdmFromStore returns ProjectNotFoundError if projectId is not found or CircularDependencyFoundError if a circular dependency is loaded.
-func (s *Service) GetPdmFromStore(projectId uuid.UUID, store Store) error {
+func (s *Service) GetPdmFromStore(projectId uuid.UUID, store Store) (pdm.PDM[Task], map[uuid.UUID]activity.Activity[Task], error) {
 	project := pdm.New[Task]()
+	activities := make(map[uuid.UUID]activity.Activity[Task])
 
 	tasks, err := store.FindAllActivities(projectId)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	for _, task := range tasks {
 		a := project.AddActivity(activity.New(task))
-		if _, ok := s.activities[task.id]; !ok {
-			s.activities[task.id] = a
+		if _, ok := activities[task.id]; !ok {
+			activities[task.id] = a
 		}
 	}
 
 	dependencies, err := store.FindAllDependencies(projectId)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	for _, dependency := range dependencies {
-		predecessor := s.activities[dependency.Predecessor.id]
-		successor := s.activities[dependency.Successor.id]
+		predecessor := activities[dependency.Predecessor.id]
+		successor := activities[dependency.Successor.id]
 		project.AddDependency(
 			predecessor,
 			successor,
@@ -60,104 +57,25 @@ func (s *Service) GetPdmFromStore(projectId uuid.UUID, store Store) error {
 	if err := project.UpdateActivityTimestamps(); err != nil {
 		var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 		if errors.As(err, &e) {
-			return NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id)
+			return nil, nil, NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id)
 		}
 	}
-
-	s.projects[projectId] = project
-
-	return nil
-}
-
-// RemoveProjectFromService returns ProjectNotFoundError if projectId is not found.
-func (s *Service) RemoveProjectFromService(projectId uuid.UUID) error {
-	project, ok := s.projects[projectId]
-	if !ok {
-		return NewProjectNotFoundError(projectId)
-	}
-
-	for a := range project.Activities() {
-		delete(s.activities, a.Data().id)
-	}
-
-	delete(s.projects, projectId)
-
-	return nil
-}
-
-// AddExistingTask returns ProjectNotFoundError if projectId is not found, returns DuplicateTaskError if caller adds a duplicate task id, and returns TaskNotFoundError if the task does not exist.
-func (s *Service) AddExistingTask(projectId uuid.UUID, taskId uuid.UUID) error {
-	project, ok := s.projects[projectId]
-	if !ok {
-		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
-			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
-			if errors.As(err, &e) {
-				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
-			}
-			return NewProjectNotFoundError(projectId)
-		}
-		project, ok = s.projects[projectId]
-		if !ok {
-			panic("failed to load project from store")
-		}
-	}
-	if _, ok := s.activities[taskId]; !ok {
-		taskDuration, err := s.store.FindTaskDuration(taskId)
-		if err != nil {
-			return NewTaskNotFoundError(taskId)
-		}
-		task := NewTask(taskId, taskDuration)
-		s.activities[taskId] = project.AddActivity(activity.New(*task))
-	} else {
-		return NewDuplicateTaskError(taskId)
-	}
-	return nil
-}
-
-// RemoveTaskFromService returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId does not exist.
-func (s *Service) RemoveTaskFromService(projectId uuid.UUID, taskId uuid.UUID) error {
-	project, ok := s.projects[projectId]
-	if !ok {
-		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
-			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
-			if errors.As(err, &e) {
-				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
-			}
-			return NewProjectNotFoundError(projectId)
-		}
-		project, ok = s.projects[projectId]
-		if !ok {
-			panic("failed to load project from store")
-		}
-	}
-	if _, ok := s.activities[taskId]; ok {
-		project.RemoveActivity(s.activities[taskId])
-		delete(s.activities, taskId)
-	} else {
-		return NewTaskNotFoundError(taskId)
-	}
-	return nil
+	return project, activities, nil
 }
 
 // UpdateDependencies will update a what predecessor task ids are to be associated with a successor task id.
 // UpdateDependencies returns ProjectNotFoundError, TaskNotFoundError, and CircularDependencyFoundError.
 func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.UUID, predecessorTaskIds []uuid.UUID) error {
-	project, ok := s.projects[projectId]
-	if !ok {
-		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
-			var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
-			if errors.As(err, &e) {
-				panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
-			}
-			return NewProjectNotFoundError(projectId)
+	project, activities, err := s.GetPdmFromStore(projectId, s.store)
+	if err != nil {
+		var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
+		if errors.As(err, &e) {
+			panic(NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id))
 		}
-		project, ok = s.projects[projectId]
-		if !ok {
-			panic("failed to load project from store")
-		}
+		return NewProjectNotFoundError(projectId)
 	}
 
-	successor, ok := s.activities[successorTaskId]
+	successor, ok := activities[successorTaskId]
 	if !ok {
 		return NewTaskNotFoundError(successorTaskId)
 	}
@@ -171,7 +89,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 
 	internalPredecessors := make(map[uuid.UUID]struct{})
 	internalPredecessorRelationships := make(map[uuid.UUID]relationship.Relationship)
-	for predecessor, relationship := range project.IncomingDependencies(s.activities[successorTaskId]) {
+	for predecessor, relationship := range project.IncomingDependencies(activities[successorTaskId]) {
 		internalPredecessors[predecessor.Data().id] = struct{}{}
 		internalPredecessorRelationships[predecessor.Data().id] = relationship
 	}
@@ -179,24 +97,18 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	taskIdToRemove := keysNotInMap(trueDependencies, internalPredecessors) //return the keys in internalDependencies that do not exist in trueDependencies to determine what keys to remove
 	taskIdToAdd := keysNotInMap(internalPredecessors, trueDependencies)    //return the keys in trueDependencies that do not exist in internalDependencies to determine what keys to add
 
-	//update internal cached project
+	//update project
 
 	for k := range taskIdToRemove {
-		project.RemoveDependency(s.activities[k], successor)
+		project.RemoveDependency(activities[k], successor)
 	}
 
 	for k := range taskIdToAdd {
-		project.AddDependency(s.activities[k], successor, relationship.New(enums.FS))
+		project.AddDependency(activities[k], successor, relationship.New(enums.FS))
 	}
 
 	//check for no circular dependencies
 	if err := project.UpdateActivityTimestamps(); err != nil {
-		for k := range taskIdToAdd {
-			project.RemoveDependency(s.activities[k], successor)
-		}
-		for k := range taskIdToRemove {
-			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
-		}
 		var e *pdm.CycleDetectedError[activity.Activity[Task], relationship.Relationship]
 		if errors.As(err, &e) {
 			return NewCircularDependencyFoundError(e.Predecessor.Data().id, e.Successor.Data().id)
@@ -211,12 +123,6 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 		}
 		return dependencies
 	}()); err != nil {
-		for k := range taskIdToAdd {
-			project.RemoveDependency(s.activities[k], successor)
-		}
-		for k := range taskIdToRemove {
-			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
-		}
 		return err
 	}
 
@@ -227,40 +133,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 		}
 		return dependencies
 	}()); err != nil {
-		for k := range taskIdToAdd {
-			project.RemoveDependency(s.activities[k], successor)
-		}
-		for k := range taskIdToRemove {
-			project.AddDependency(s.activities[k], successor, internalPredecessorRelationships[s.activities[k].Data().id])
-		}
 		return err
 	}
 	return nil
-}
-
-// Predecessors will return all predecessor tasks to the successorTaskId
-// Predecessors returns ProjectNotFoundError, TaskNotFoundError.
-func (s *Service) Predecessors(projectId uuid.UUID, successorTaskId uuid.UUID) ([]Task, error) {
-	project, ok := s.projects[projectId]
-	if !ok {
-		if err := s.GetPdmFromStore(projectId, s.store); err != nil {
-			return nil, NewProjectNotFoundError(projectId)
-		}
-		project, ok = s.projects[projectId]
-		if !ok {
-			panic("failed to load project from store")
-		}
-	}
-
-	successor, ok := s.activities[successorTaskId]
-	if !ok {
-		return nil, NewTaskNotFoundError(successorTaskId)
-	}
-
-	predecessors := []Task{}
-	for p := range project.IncomingDependencies(successor) {
-		predecessors = append(predecessors, p.Data())
-	}
-
-	return predecessors, nil
 }
