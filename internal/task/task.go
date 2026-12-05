@@ -10,3 +10,7 @@ type Task struct {
 	Duration    time.Duration
 	DisplayName string
 }
+
+func NewTask(id uuid.UUID, displayName string, duration time.Duration) *Task {
+	return &Task{Id: id, Duration: duration, DisplayName: displayName}
+}
