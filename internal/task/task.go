@@ -11,7 +11,8 @@ type Task struct {
 	DisplayName string
 }
 
-func NewTask(id uuid.UUID, displayName string, duration time.Duration) *_task {
+func NewTask(displayName string, duration time.Duration) *_task {
+	id := uuid.NewV7()
 	return &_task{Id: id, Duration: duration, DisplayName: displayName}
 }
 
