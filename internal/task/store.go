@@ -17,4 +17,8 @@ type Store interface {
 	//FindAllTasks returns all tasks associated with the projectId.
 	//FindAllTasks returns ProjectNotFoundError if projectId is not found.
 	FindAllTasks(projectId uuid.UUID) ([]Task, error)
+
+	//GetPredecessorTaskNames returns all task names associated with the projectId. The key for the returned map is each element of successorTaskIds.
+	//GetPredecessorTaskNames returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId is not found.
+	GetPredecessorTaskNames(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error)
 }
