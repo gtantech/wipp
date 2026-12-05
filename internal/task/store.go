@@ -1,6 +1,7 @@
 package task
 
 import (
+	"time"
 	"uuid"
 )
 
@@ -21,4 +22,12 @@ type Store interface {
 	//GetPredecessorTaskNames returns all task names associated with the projectId. The key for the returned map is each element of successorTaskIds.
 	//GetPredecessorTaskNames returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId is not found.
 	GetPredecessorTaskNames(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error)
+
+	// UpdateTaskDisplayName updates the display name of the task.
+	// UpdateTaskDisplayName returns TaskNotFoundError if taskId is not found.
+	UpdateTaskDisplayName(taskId uuid.UUID, displayName string) (string, error)
+
+	// UpdateTaskDuration updates the duration of the task.
+	// UpdateTaskDuration returns TaskNotFoundError if taskId is not found.
+	UpdateTaskDuration(taskId uuid.UUID, duration time.Duration) (time.Duration, error)
 }
