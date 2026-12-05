@@ -43,16 +43,3 @@ func NewDuplicateTaskError(id uuid.UUID) *DuplicateTaskError {
 func (p *DuplicateTaskError) Error() string {
 	return p.Message
 }
-
-type DuplicateProjectError struct {
-	Id      uuid.UUID
-	Message string
-}
-
-func NewDuplicateProjectError(id uuid.UUID) *DuplicateProjectError {
-	return &DuplicateProjectError{Id: id, Message: fmt.Sprintf("Project already exists for id: %v", id)}
-}
-
-func (p *DuplicateProjectError) Error() string {
-	return p.Message
-}
