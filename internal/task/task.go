@@ -11,6 +11,10 @@ type Task struct {
 	DisplayName string
 }
 
-func NewTask(id uuid.UUID, displayName string, duration time.Duration) *Task {
-	return &Task{Id: id, Duration: duration, DisplayName: displayName}
+func NewTask(id uuid.UUID, displayName string, duration time.Duration) *_task {
+	return &_task{Id: id, Duration: duration, DisplayName: displayName}
+}
+
+type _task struct {
+	Task
 }
