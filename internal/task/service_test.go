@@ -141,6 +141,13 @@ func TestGetPredecessorTaskNames(t *testing.T) {
 			t.Fatalf("got %v, want %v", gotProjectId, projectId)
 		}
 
+		if got, want := len(successorTaskIds), 1; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		if successorTaskIds[0] != tasks[0].Id {
+			t.Fatalf("got %v, want %v", successorTaskIds[0], tasks[0].Id)
+		}
+
 		m := make(map[uuid.UUID][]string)
 
 		m[tasks[0].Id] = []string{tasks[1].DisplayName, tasks[2].DisplayName}
