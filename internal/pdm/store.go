@@ -22,10 +22,6 @@ type Store interface {
 	//FindAllActivities returns all activities associated with the projectId.
 	//FindAllActivities returns ProjectNotFoundError if projectId is not found.
 	FindAllActivities(projectId uuid.UUID) ([]Task, error)
-
-	//FindTaskDuration returns the duration of the taskId.
-	//FindTaskDuration returns TaskNotFoundError if taskId is not found.
-	FindTaskDuration(taskId uuid.UUID) (time.Duration, error)
 }
 
 type Dependency struct {

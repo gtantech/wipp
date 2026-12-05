@@ -20,12 +20,6 @@ type mockStore struct {
 	FindAllDependenciesCallback func(projectId uuid.UUID) ([]Dependency, error)
 	RemoveDependenciesCallback  func(dependencies []SuccessorPredecessorIdPair) error
 	FindAllActivitiesCallback   func(projectId uuid.UUID) ([]Task, error)
-	FindTaskDurationCallback    func(taskId uuid.UUID) (time.Duration, error)
-}
-
-// FindTaskDuration implements [Store].
-func (m *mockStore) FindTaskDuration(taskId uuid.UUID) (time.Duration, error) {
-	return m.FindTaskDurationCallback(taskId)
 }
 
 // AddDependencies implements [Store].
