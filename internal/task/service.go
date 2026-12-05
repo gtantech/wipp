@@ -1,6 +1,7 @@
 package task
 
 import (
+	"time"
 	"uuid"
 )
 
@@ -53,4 +54,24 @@ func (s *Service) GetPredecessorTaskNames(projectId uuid.UUID, successorTaskId [
 		return nil, err
 	}
 	return m, nil
+}
+
+// UpdateTaskDisplayName updates the display name of the task.
+// UpdateTaskDisplayName returns TaskNotFoundError if taskId is not found.
+func (s *Service) UpdateTaskDisplayName(taskId uuid.UUID, displayName string) (string, error) {
+	t, err := s.store.UpdateTaskDisplayName(taskId, displayName)
+	if err != nil {
+		return "", err
+	}
+	return t, nil
+}
+
+// UpdateTaskDuration updates the duration of the task.
+// UpdateTaskDuration returns TaskNotFoundError if taskId is not found.
+func (s *Service) UpdateTaskDuration(taskId uuid.UUID, duration time.Duration) (time.Duration, error) {
+	t, err := s.store.UpdateTaskDuration(taskId, duration)
+	if err != nil {
+		return 0, err
+	}
+	return t, nil
 }
