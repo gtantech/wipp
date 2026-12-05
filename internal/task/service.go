@@ -18,10 +18,11 @@ type Service struct {
 // AddTask adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
 // and DuplicateTaskError if a duplicate task id is requested to be added.
 func (s *Service) AddTask(projectId uuid.UUID, task *_task) (*Task, error) {
-	if err := s.store.AddTask(projectId, task); err != nil {
+	t, err := s.store.AddTask(projectId, task)
+	if err != nil {
 		return nil, err
 	}
-	return &task.Task, nil
+	return t, nil
 }
 
 // RemoveTask removes the task from and all dependency links to the removed task from the store.
