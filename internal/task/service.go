@@ -45,7 +45,7 @@ func (s *Service) FindAllTasks(projectId uuid.UUID) ([]Task, error) {
 	return t, nil
 }
 
-// GetPredecessorTaskNames returns all task names associated with the projectId. They key for the returned map is each element of successorTaskIds.
+// GetPredecessorTaskNames returns all task names associated with the projectId. The key for the returned map is each element of successorTaskIds.
 // GetPredecessorTaskNames returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId is not found.
 func (s *Service) GetPredecessorTaskNames(projectId uuid.UUID, successorTaskId []uuid.UUID) (map[uuid.UUID][]string, error) {
 	m, err := s.store.GetPredecessorTaskNames(projectId, successorTaskId)
