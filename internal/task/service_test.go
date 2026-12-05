@@ -15,9 +15,15 @@ func newMockStore() *mockStore {
 }
 
 type mockStore struct {
-	AddTaskCallback      func(projectId uuid.UUID, task *_task) (*Task, error)
-	FindAllTasksCallback func(projectId uuid.UUID) ([]Task, error)
-	RemoveTaskCallback   func(taskId uuid.UUID) (*Task, error)
+	AddTaskCallback                 func(projectId uuid.UUID, task *_task) (*Task, error)
+	FindAllTasksCallback            func(projectId uuid.UUID) ([]Task, error)
+	RemoveTaskCallback              func(taskId uuid.UUID) (*Task, error)
+	GetPredecessorTaskNamesCallback func(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error)
+}
+
+// GetPredecessorTaskNames implements [Store].
+func (m *mockStore) GetPredecessorTaskNames(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error) {
+	return m.GetPredecessorTaskNamesCallback(projectId, successorTaskIds)
 }
 
 // AddTask implements [Store].
@@ -117,6 +123,48 @@ func TestFindAllTasks(t *testing.T) {
 
 	for _, task := range tasks {
 		if !slices.Contains(tasks, task) {
+			t.Errorf("unexpected task: %+v", task)
+		}
+	}
+}
+
+func TestGetPredecessorTaskNames(t *testing.T) {
+	store := newMockStore()
+	projectId := uuid.New()
+	tasks := []Task{}
+	for i := range 3 {
+		tasks = append(tasks, Task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5})
+	}
+
+	store.GetPredecessorTaskNamesCallback = func(gotProjectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error) {
+		if gotProjectId != projectId {
+			t.Fatalf("got %v, want %v", gotProjectId, projectId)
+		}
+
+		m := make(map[uuid.UUID][]string)
+
+		m[tasks[0].Id] = []string{tasks[1].DisplayName, tasks[2].DisplayName}
+		return m, nil
+	}
+
+	s := NewService(store)
+
+	predecessorNames, err := s.GetPredecessorTaskNames(projectId, []uuid.UUID{tasks[0].Id})
+
+	if err != nil {
+		t.Fatalf("unexpected error occurred: %v", err)
+	}
+
+	if got, want := len(predecessorNames), 1; got != want {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	if got, want := len(predecessorNames[tasks[0].Id]), 2; got != want {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	for i, task := range predecessorNames[tasks[0].Id] {
+		if tasks[i+1].DisplayName != task {
 			t.Errorf("unexpected task: %+v", task)
 		}
 	}
