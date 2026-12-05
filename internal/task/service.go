@@ -1,7 +1,6 @@
 package task
 
 import (
-	"time"
 	"uuid"
 )
 
@@ -18,16 +17,11 @@ type Service struct {
 
 // AddTask adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
 // and DuplicateTaskError if a duplicate task id is requested to be added.
-func (s *Service) AddTask(projectId uuid.UUID, displayName string, duration time.Duration) (*Task, error) {
-	t := &Task{
-		Id:          uuid.NewV7(),
-		DisplayName: displayName,
-		Duration:    duration,
-	}
-	if err := s.store.AddTask(projectId, t); err != nil {
+func (s *Service) AddTask(projectId uuid.UUID, task *_task) (*Task, error) {
+	if err := s.store.AddTask(projectId, task); err != nil {
 		return nil, err
 	}
-	return t, nil
+	return &task.Task, nil
 }
 
 // RemoveTask removes the task from and all dependency links to the removed task from the store.
