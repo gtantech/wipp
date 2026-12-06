@@ -6,16 +6,20 @@ import (
 )
 
 type Task struct {
-	Id          uuid.UUID
-	Duration    time.Duration
-	DisplayName string
+	fields _task
 }
 
-func NewTask(displayName string, duration time.Duration) *_task {
+func (t *Task) Fields() _task {
+	return t.fields
+}
+
+func NewTask(displayName string, duration time.Duration) *Task {
 	id := uuid.NewV7()
-	return &_task{Id: id, Duration: duration, DisplayName: displayName}
+	return &Task{fields: _task{Id: id, Duration: duration, DisplayName: displayName}}
 }
 
 type _task struct {
-	Task
+	Id          uuid.UUID
+	Duration    time.Duration
+	DisplayName string
 }
