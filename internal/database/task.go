@@ -29,10 +29,10 @@ func (t *TaskStoreSqliteBridge) AddTask(projectId uuid.UUID, tk *task.Task) (*ta
 	if err != nil {
 		var sqliteErr *sqlite.Error
 		if errors.As(err, &sqliteErr) {
-			if sqliteErr.Code() == 1555 || sqliteErr.Code() == 2067 {
+			if sqliteErr.Code() == sqlitedb.CONSTRAINT_PRIMARYKEY_ERR_CODE || sqliteErr.Code() == sqlitedb.CONSTRAINT_UNIQUE_ERR_CODE {
 				return nil, task.NewDuplicateTaskError(taskFields.Id)
 			}
-			if sqliteErr.Code() == 787 {
+			if sqliteErr.Code() == sqlitedb.CONSTRAINT_FOREIGNKEY_ERR_CODE {
 				return nil, task.NewProjectNotFoundError(projectId)
 			}
 		}
