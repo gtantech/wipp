@@ -5,10 +5,16 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/gtantech/wipp/internal/database/sqlite"
 	"github.com/gtantech/wipp/internal/project"
 )
 
-func createProjectStore(t *testing.T) []project.Store
+func createProjectStore(t *testing.T) []project.Store {
+	t.Helper()
+	return []project.Store{
+		NewProjectStoreSqliteBridge(sqlite.New(sqlite.NewSQLiteDb(":memory:"))),
+	}
+}
 
 func TestProjectStore(t *testing.T) {
 	t.Run("AddProject", func(t *testing.T) {
