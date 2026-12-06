@@ -23,3 +23,14 @@ func TestNewTask(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestFields(t *testing.T) {
+
+	taskName := "test_name"
+	taskDuration := 5 * time.Minute
+	task := NewTask(taskName, taskDuration)
+
+	if task.Fields() != task.fields {
+		t.Fatalf("got %+v, want %+v", task.Fields(), task.fields)
+	}
+}

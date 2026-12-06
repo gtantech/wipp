@@ -17,3 +17,12 @@ func TestNewProject(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestFields(t *testing.T) {
+	projectName := "test_name"
+	project := NewProject(projectName)
+
+	if project.Fields() != project.fields {
+		t.Fatalf("got %+v, want %+v", project.Fields(), project.fields)
+	}
+}
