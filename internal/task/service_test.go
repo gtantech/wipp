@@ -111,7 +111,7 @@ func TestFindAllTasks(t *testing.T) {
 	projectId := uuid.New()
 	tasks := []Task{}
 	for i := range 3 {
-		tasks = append(tasks, Task{fields: _task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
+		tasks = append(tasks, Task{fields: &_task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
 	}
 
 	store.FindAllTasksCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
@@ -145,7 +145,7 @@ func TestGetPredecessorTaskNames(t *testing.T) {
 	projectId := uuid.New()
 	tasks := []Task{}
 	for i := range 3 {
-		tasks = append(tasks, Task{fields: _task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
+		tasks = append(tasks, Task{fields: &_task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
 	}
 
 	store.GetPredecessorTaskNamesCallback = func(gotProjectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error) {

@@ -11,6 +11,12 @@ func TestNewTask(t *testing.T) {
 	taskDuration := 5 * time.Minute
 	task := NewTask(taskName, taskDuration)
 
+	task2 := NewTaskWithId(task.fields.Id, taskName, taskDuration)
+
+	if *task.Fields() != *task2.Fields() {
+		t.Errorf("got %+v, want %+v", task2, task)
+	}
+
 	if got, want := task.fields.Id, uuid.Nil(); got == want {
 		t.Errorf("got %v, do not want %v", got, want)
 	}

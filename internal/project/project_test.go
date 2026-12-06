@@ -9,6 +9,12 @@ func TestNewProject(t *testing.T) {
 	projectName := "test_name"
 	task := NewProject(projectName)
 
+	task2 := NewProjectWithId(task.fields.Id, projectName)
+
+	if *task.Fields() != *task2.Fields() {
+		t.Errorf("got %+v, want %+v", *task2, *task)
+	}
+
 	if got, want := task.fields.Id, uuid.Nil(); got == want {
 		t.Errorf("got %v, do not want %v", got, want)
 	}
