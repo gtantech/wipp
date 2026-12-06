@@ -16,6 +16,18 @@ func createProjectStore(t *testing.T) []project.Store {
 	}
 }
 
+func createProjectStoreWithProjects(t *testing.T, projects []project.Project) []project.Store {
+	t.Helper()
+	sqliteDb := sqlite.NewSQLiteDb(":memory:")
+	for _, p := range projects {
+		fields := p.Fields()
+		sqliteDb.Exec("INSERT INTO projects (id, disp_name) VALUES (?, ?)", fields.Id, fields.DisplayName)
+	}
+	return []project.Store{
+		NewProjectStoreSqliteBridge(sqlite.New(sqliteDb)),
+	}
+}
+
 func TestProjectStore(t *testing.T) {
 	t.Run("AddProject", func(t *testing.T) {
 		t.Run("AddWithNoErr", func(t *testing.T) {
@@ -57,6 +69,35 @@ func TestProjectStore(t *testing.T) {
 				pd2 := project.NewProject(projectName)
 				if _, err = store.AddProject(pd2); err != nil {
 					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+			}
+		})
+	})
+
+	t.Run("RemoveProject", func(t *testing.T) {
+		t.Run("RemoveWithNoErr", func(t *testing.T) {
+			p := []project.Project{*project.NewProject("test_name")}
+			for i, store := range createProjectStoreWithProjects(t, p) {
+				result, err := store.RemoveProject(p[0].Fields().Id)
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := *result.Fields(), *p[0].Fields(); got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+
+		t.Run("RemoveWithProjectNotFoundErr", func(t *testing.T) {
+			p := []project.Project{*project.NewProject("test_name")}
+			for i, store := range createProjectStore(t) {
+				if _, err := store.RemoveProject(p[0].Fields().Id); err != nil {
+					var e *project.ProjectNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected project not found error to be thrown for store at index: %v", i)
+					}
+				} else {
+					t.Fatalf("expected error to be thrown for store at index: %v", i)
 				}
 			}
 		})

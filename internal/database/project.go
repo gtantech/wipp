@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"uuid"
 
@@ -43,8 +44,16 @@ func (s *ProjectStoreSqliteBridge) FindAllProjects() ([]project.Project, error) 
 }
 
 // RemoveProject implements [project.Store].
+// Removes the project from the store.
+// RemoveProject returns ProjectNotFoundError if projectId is not found.
 func (s *ProjectStoreSqliteBridge) RemoveProject(projectId uuid.UUID) (*project.Project, error) {
-	panic("unimplemented")
+	result, err := s.queries.DeleteProjectById(context.Background(), projectId.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, project.NewProjectNotFoundError(projectId)
+		}
+	}
+	return project.NewProjectWithId(uuid.MustParse(result.ID), result.DispName), nil
 }
 
 // UpdateProjectDisplayName implements [project.Store].
