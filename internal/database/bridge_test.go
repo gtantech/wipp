@@ -102,4 +102,36 @@ func TestProjectStore(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("FindAllProjects", func(t *testing.T) {
+		t.Run("FindAllProjectsWithNoErr", func(t *testing.T) {
+			p := []project.Project{*project.NewProject("test_name"), *project.NewProject("test_name2")}
+			for i, store := range createProjectStoreWithProjects(t, p) {
+				results, err := store.FindAllProjects()
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := len(results), len(p); got != want {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+				for j, result := range results {
+					if got, want := *result.Fields(), *p[j].Fields(); got != want {
+						t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+					}
+				}
+			}
+		})
+
+		t.Run("FindAllProjectsWithNoErrEmptyStore", func(t *testing.T) {
+			for i, store := range createProjectStore(t) {
+				results, err := store.FindAllProjects()
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := len(results), 0; got != want {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+			}
+		})
+	})
 }
