@@ -5,15 +5,19 @@ import (
 )
 
 type Project struct {
-	Id          uuid.UUID
-	DisplayName string
+	fields *_project
 }
 
-func NewProject(displayName string) *_project {
+func (p *Project) Fields() *_project {
+	return p.fields
+}
+
+func NewProject(displayName string) *Project {
 	id := uuid.NewV7()
-	return &_project{Id: id, DisplayName: displayName}
+	return &Project{fields: &_project{Id: id, DisplayName: displayName}}
 }
 
 type _project struct {
-	Project
+	Id          uuid.UUID
+	DisplayName string
 }

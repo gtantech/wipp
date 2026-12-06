@@ -16,7 +16,7 @@ type Service struct {
 }
 
 // Adds the project to the store. AddTask returns DuplicateProjectError if a duplicate project id is requested to be added.
-func (s *Service) AddProject(project *_project) (*Project, error) {
+func (s *Service) AddProject(project *Project) (*Project, error) {
 	t, err := s.store.AddProject(project)
 	if err != nil {
 		return nil, err

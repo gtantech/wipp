@@ -15,7 +15,7 @@ func newMockStore() *mockStore {
 }
 
 type mockStore struct {
-	AddTaskCallback                 func(projectId uuid.UUID, task *_task) (*Task, error)
+	AddTaskCallback                 func(projectId uuid.UUID, task *Task) (*Task, error)
 	FindAllTasksCallback            func(projectId uuid.UUID) ([]Task, error)
 	RemoveTaskCallback              func(taskId uuid.UUID) (*Task, error)
 	GetPredecessorTaskNamesCallback func(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error)
@@ -39,7 +39,7 @@ func (m *mockStore) GetPredecessorTaskNames(projectId uuid.UUID, successorTaskId
 }
 
 // AddTask implements [Store].
-func (m *mockStore) AddTask(projectId uuid.UUID, task *_task) (*Task, error) {
+func (m *mockStore) AddTask(projectId uuid.UUID, task *Task) (*Task, error) {
 	return m.AddTaskCallback(projectId, task)
 }
 
@@ -60,11 +60,11 @@ func TestAddTask(t *testing.T) {
 	taskDuration := 5 * time.Minute
 	testTask := NewTask(taskDisplayName, taskDuration)
 
-	store.AddTaskCallback = func(gotProjectId uuid.UUID, task *_task) (*Task, error) {
+	store.AddTaskCallback = func(gotProjectId uuid.UUID, task *Task) (*Task, error) {
 		if gotProjectId != projectId {
 			t.Fatalf("got %v, want %v", gotProjectId, projectId)
 		}
-		return &task.Task, nil
+		return task, nil
 	}
 
 	s := NewService(store)
@@ -75,7 +75,7 @@ func TestAddTask(t *testing.T) {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := *task, testTask.Task; got != want {
+	if got, want := task, testTask; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
@@ -87,21 +87,21 @@ func TestRemoveTask(t *testing.T) {
 	testTask := NewTask(taskDisplayName, taskDuration)
 
 	store.RemoveTaskCallback = func(gotTaskId uuid.UUID) (*Task, error) {
-		if gotTaskId != testTask.Id {
-			t.Fatalf("got %v, want %v", gotTaskId, testTask.Id)
+		if gotTaskId != testTask.fields.Id {
+			t.Fatalf("got %v, want %v", gotTaskId, testTask.fields.Id)
 		}
-		return &testTask.Task, nil
+		return testTask, nil
 	}
 
 	s := NewService(store)
 
-	task, err := s.RemoveTask(testTask.Id)
+	task, err := s.RemoveTask(testTask.fields.Id)
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := *task, testTask.Task; got != want {
+	if got, want := task, testTask; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
@@ -111,7 +111,7 @@ func TestFindAllTasks(t *testing.T) {
 	projectId := uuid.New()
 	tasks := []Task{}
 	for i := range 3 {
-		tasks = append(tasks, Task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5})
+		tasks = append(tasks, Task{fields: _task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
 	}
 
 	store.FindAllTasksCallback = func(gotProjectId uuid.UUID) ([]Task, error) {
@@ -145,7 +145,7 @@ func TestGetPredecessorTaskNames(t *testing.T) {
 	projectId := uuid.New()
 	tasks := []Task{}
 	for i := range 3 {
-		tasks = append(tasks, Task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5})
+		tasks = append(tasks, Task{fields: _task{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i), Duration: time.Minute * 5}})
 	}
 
 	store.GetPredecessorTaskNamesCallback = func(gotProjectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error) {
@@ -156,19 +156,19 @@ func TestGetPredecessorTaskNames(t *testing.T) {
 		if got, want := len(successorTaskIds), 1; got != want {
 			t.Fatalf("got %v, want %v", got, want)
 		}
-		if successorTaskIds[0] != tasks[0].Id {
-			t.Fatalf("got %v, want %v", successorTaskIds[0], tasks[0].Id)
+		if successorTaskIds[0] != tasks[0].fields.Id {
+			t.Fatalf("got %v, want %v", successorTaskIds[0], tasks[0].fields.Id)
 		}
 
 		m := make(map[uuid.UUID][]string)
 
-		m[tasks[0].Id] = []string{tasks[1].DisplayName, tasks[2].DisplayName}
+		m[tasks[0].fields.Id] = []string{tasks[1].fields.DisplayName, tasks[2].fields.DisplayName}
 		return m, nil
 	}
 
 	s := NewService(store)
 
-	predecessorNames, err := s.GetPredecessorTaskNames(projectId, []uuid.UUID{tasks[0].Id})
+	predecessorNames, err := s.GetPredecessorTaskNames(projectId, []uuid.UUID{tasks[0].fields.Id})
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
@@ -178,12 +178,12 @@ func TestGetPredecessorTaskNames(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 
-	if got, want := len(predecessorNames[tasks[0].Id]), 2; got != want {
+	if got, want := len(predecessorNames[tasks[0].fields.Id]), 2; got != want {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 
-	for i, task := range predecessorNames[tasks[0].Id] {
-		if tasks[i+1].DisplayName != task {
+	for i, task := range predecessorNames[tasks[0].fields.Id] {
+		if tasks[i+1].fields.DisplayName != task {
 			t.Errorf("unexpected task: %+v", task)
 		}
 	}
@@ -196,24 +196,24 @@ func TestUpdateTaskDisplayName(t *testing.T) {
 	testTask := NewTask(taskDisplayName, taskDuration)
 
 	store.UpdateTaskDisplayNameCallback = func(taskId uuid.UUID, displayName string) (string, error) {
-		if taskId != testTask.Id {
-			t.Fatalf("got %v, want %v", taskId, testTask.Id)
+		if taskId != testTask.fields.Id {
+			t.Fatalf("got %v, want %v", taskId, testTask.fields.Id)
 		}
-		if displayName != testTask.DisplayName {
-			t.Fatalf("got %v, want %v", displayName, testTask.DisplayName)
+		if displayName != testTask.fields.DisplayName {
+			t.Fatalf("got %v, want %v", displayName, testTask.fields.DisplayName)
 		}
 		return displayName, nil
 	}
 
 	s := NewService(store)
 
-	name, err := s.UpdateTaskDisplayName(testTask.Id, testTask.DisplayName)
+	name, err := s.UpdateTaskDisplayName(testTask.fields.Id, testTask.fields.DisplayName)
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := name, testTask.DisplayName; got != want {
+	if got, want := name, testTask.fields.DisplayName; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
@@ -225,24 +225,24 @@ func TestUpdateTaskDuration(t *testing.T) {
 	testTask := NewTask(taskDisplayName, taskDuration)
 
 	store.UpdateTaskDurationCallback = func(taskId uuid.UUID, duration time.Duration) (time.Duration, error) {
-		if taskId != testTask.Id {
-			t.Fatalf("got %v, want %v", taskId, testTask.Id)
+		if taskId != testTask.fields.Id {
+			t.Fatalf("got %v, want %v", taskId, testTask.fields.Id)
 		}
-		if duration != testTask.Duration {
-			t.Fatalf("got %v, want %v", duration, testTask.Duration)
+		if duration != testTask.fields.Duration {
+			t.Fatalf("got %v, want %v", duration, testTask.fields.Duration)
 		}
 		return duration, nil
 	}
 
 	s := NewService(store)
 
-	duration, err := s.UpdateTaskDuration(testTask.Id, testTask.Duration)
+	duration, err := s.UpdateTaskDuration(testTask.fields.Id, testTask.fields.Duration)
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := duration, testTask.Duration; got != want {
+	if got, want := duration, testTask.fields.Duration; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }

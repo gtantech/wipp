@@ -11,15 +11,26 @@ func TestNewTask(t *testing.T) {
 	taskDuration := 5 * time.Minute
 	task := NewTask(taskName, taskDuration)
 
-	if got, want := task.Id, uuid.Nil(); got == want {
+	if got, want := task.fields.Id, uuid.Nil(); got == want {
 		t.Errorf("got %v, do not want %v", got, want)
 	}
 
-	if got, want := task.Duration, taskDuration; got != want {
+	if got, want := task.fields.Duration, taskDuration; got != want {
 		t.Errorf("got %v, want %v", got, want)
 	}
 
-	if got, want := task.DisplayName, taskName; got != want {
+	if got, want := task.fields.DisplayName, taskName; got != want {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestFields(t *testing.T) {
+
+	taskName := "test_name"
+	taskDuration := 5 * time.Minute
+	task := NewTask(taskName, taskDuration)
+
+	if task.Fields() != task.fields {
+		t.Fatalf("got %+v, want %+v", task.Fields(), task.fields)
 	}
 }
