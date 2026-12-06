@@ -143,4 +143,61 @@ func TestTaskStore(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("RemoveTask", func(t *testing.T) {
+		t.Run("RemoveTaskWithNoErr", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.New()
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{*tk}) {
+				result, err := store.RemoveTask(tk.Fields().Id)
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v. Err: %v", i, err)
+				}
+				if got, want := *result.Fields(), *tk.Fields(); got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+		t.Run("RemoveTaskWithTaskNotFoundErr", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1")
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			removeTaskId := uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4")
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{*tk}) {
+				if _, err := store.RemoveTask(removeTaskId); err != nil {
+					var e *task.TaskNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected task not found error to be thrown for store at index: %v", i)
+					}
+					if e.Id != removeTaskId {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, removeTaskId)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v.", i)
+				}
+			}
+		})
+		t.Run("RemoveTaskWithTaskNotFoundErrEmptyStore", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1")
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{}) {
+				if _, err := store.RemoveTask(taskId); err != nil {
+					var e *task.TaskNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected task not found error to be thrown for store at index: %v", i)
+					}
+					if e.Id != taskId {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, taskId)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v.", i)
+				}
+			}
+		})
+	})
 }
