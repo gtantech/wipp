@@ -1,15 +1,123 @@
 package database
 
 import (
+	"errors"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/gtantech/wipp/internal/project"
 	"github.com/gtantech/wipp/internal/task"
 )
 
-func createTaskStore(t *testing.T) []task.Store
-
 func createTaskStoreWithProjects(t *testing.T, projects []project.Project) []task.Store
 
+func createTaskStoreWithProjectAndTasks(t *testing.T, project project.Project, tasks []task.Task) []task.Store
+
 func TestTaskStore(t *testing.T) {
+	t.Run("AddTask", func(t *testing.T) {
+		t.Run("AddTaskWithNoErr", func(t *testing.T) {
+			p := []project.Project{*project.NewProject("test_name"), *project.NewProject("test_name2")}
+			taskId := uuid.New()
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			for i, store := range createTaskStoreWithProjects(t, p) {
+				result, err := store.AddTask(p[0].Fields().Id, tk)
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := *result.Fields(), *tk.Fields(); got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+
+		t.Run("AddTaskWithDuplicateErrorFromId", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.New()
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			tk2 := task.NewTaskWithId(taskId, "diff name", taskDuration)
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{*tk}) {
+				if _, err := store.AddTask(p.Fields().Id, tk2); err != nil {
+					var e *task.DuplicateTaskError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected duplicate task error to be thrown for store at index: %v, got %v", i, err)
+					}
+					if e.Id != tk2.Fields().Id {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, tk.Fields().Id)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
+				}
+			}
+		})
+
+		t.Run("AddTaskWithDuplicateErrorFromName", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4")
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			tk2 := task.NewTaskWithId(uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1"), taskName, taskDuration)
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{*tk}) {
+				if _, err := store.AddTask(p.Fields().Id, tk2); err != nil {
+					var e *task.DuplicateTaskError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected duplicate task error to be thrown for store at index: %v, got %v", i, err)
+					}
+					if e.Id != tk2.Fields().Id {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, tk.Fields().Id)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
+				}
+			}
+		})
+
+		t.Run("AddTaskWithProjectNotFoundError", func(t *testing.T) {
+			p := project.NewProjectWithId(uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4"), "test_name")
+			taskId := uuid.New()
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, []task.Task{}) {
+				p2Id := uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1")
+				if _, err := store.AddTask(p2Id, tk); err != nil {
+					var e *task.ProjectNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected duplicate task error to be thrown for store at index: %v", i)
+					}
+					if e.Id != p2Id {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, p2Id)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
+				}
+			}
+		})
+
+		t.Run("AddTaskWithProjectNotFoundErrorEmptyStore", func(t *testing.T) {
+			taskId := uuid.New()
+			taskName := "test_name"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			for i, store := range createTaskStoreWithProjects(t, []project.Project{}) {
+				p2Id := uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1")
+				if _, err := store.AddTask(p2Id, tk); err != nil {
+					var e *task.ProjectNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected duplicate task error to be thrown for store at index: %v", i)
+					}
+					if e.Id != p2Id {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, p2Id)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
+				}
+			}
+		})
+	})
 }
