@@ -1,0 +1,53 @@
+package database
+
+import (
+	"context"
+	"errors"
+	"uuid"
+
+	sqlitedb "github.com/gtantech/wipp/internal/database/sqlite"
+	"github.com/gtantech/wipp/internal/project"
+	"modernc.org/sqlite"
+)
+
+var _ project.Store = (*ProjectStoreSqliteBridge)(nil) //ensures ProjectStoreQueriesBridge implements project.Store at compile time
+
+func NewProjectStoreSqliteBridge(queries *sqlitedb.Queries) *ProjectStoreSqliteBridge {
+	return &ProjectStoreSqliteBridge{queries: queries}
+}
+
+type ProjectStoreSqliteBridge struct {
+	queries *sqlitedb.Queries
+}
+
+// AddProject implements [project.Store].
+// Adds the project to the store. AddTask returns DuplicateProjectError if a duplicate project id is requested to be added.
+func (s *ProjectStoreSqliteBridge) AddProject(p *project.Project) (*project.Project, error) {
+	projectFields := p.Fields()
+	result, err := s.queries.InsertProject(context.Background(), sqlitedb.InsertProjectParams{ID: projectFields.Id.String(), DispName: projectFields.DisplayName})
+	if err != nil {
+		var sqliteErr *sqlite.Error
+		if errors.As(err, &sqliteErr) {
+			if sqliteErr.Code() == 1555 || sqliteErr.Code() == 2067 {
+				return nil, project.NewDuplicateProjectError(projectFields.Id)
+			}
+		}
+		panic(err)
+	}
+	return project.NewProjectWithId(uuid.MustParse(result.ID), result.DispName), nil
+}
+
+// FindAllProjects implements [project.Store].
+func (s *ProjectStoreSqliteBridge) FindAllProjects() ([]project.Project, error) {
+	panic("unimplemented")
+}
+
+// RemoveProject implements [project.Store].
+func (s *ProjectStoreSqliteBridge) RemoveProject(projectId uuid.UUID) (*project.Project, error) {
+	panic("unimplemented")
+}
+
+// UpdateProjectDisplayName implements [project.Store].
+func (s *ProjectStoreSqliteBridge) UpdateProjectDisplayName(projectId uuid.UUID, displayName string) (string, error) {
+	panic("unimplemented")
+}
