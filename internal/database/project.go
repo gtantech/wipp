@@ -39,8 +39,19 @@ func (s *ProjectStoreSqliteBridge) AddProject(p *project.Project) (*project.Proj
 }
 
 // FindAllProjects implements [project.Store].
+// FindAllProjects returns all projects
 func (s *ProjectStoreSqliteBridge) FindAllProjects() ([]project.Project, error) {
-	panic("unimplemented")
+	result, err := s.queries.FindAllProjects(context.Background())
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	projects := make([]project.Project, len(result))
+	for i := range len(result) {
+		projects[i] = *project.NewProjectWithId(uuid.MustParse(result[i].ID), result[i].DispName)
+	}
+	return projects, nil
 }
 
 // RemoveProject implements [project.Store].
