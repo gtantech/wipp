@@ -68,6 +68,14 @@ func (s *ProjectStoreSqliteBridge) RemoveProject(projectId uuid.UUID) (*project.
 }
 
 // UpdateProjectDisplayName implements [project.Store].
+// UpdateProjectDisplayName updates the display name of the task.
+// UpdateProjectDisplayName returns ProjectNotFoundError if projectId is not found.
 func (s *ProjectStoreSqliteBridge) UpdateProjectDisplayName(projectId uuid.UUID, displayName string) (string, error) {
-	panic("unimplemented")
+	result, err := s.queries.UpdateProjectName(context.Background(), sqlitedb.UpdateProjectNameParams{ID: projectId.String(), DispName: displayName})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", project.NewProjectNotFoundError(projectId)
+		}
+	}
+	return result.DispName, nil
 }
