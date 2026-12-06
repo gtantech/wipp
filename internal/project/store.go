@@ -4,7 +4,7 @@ import (
 	"uuid"
 )
 
-// Store is an stores relevant data concerning the Project service
+// Store stores relevant data concerning the Project service
 type Store interface {
 	//Adds the project to the store. AddTask returns DuplicateProjectError if a duplicate project id is requested to be added.
 	AddProject(project *Project) (*Project, error)

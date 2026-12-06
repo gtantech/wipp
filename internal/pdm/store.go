@@ -5,7 +5,7 @@ import (
 	"uuid"
 )
 
-// Store is an stores relevant data concerning the PDM service
+// Store stores relevant data concerning the PDM service
 type Store interface {
 	//Removes the dependency between the successor task and predecessor task.
 	//RemoveDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.

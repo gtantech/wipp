@@ -5,7 +5,7 @@ import (
 	"uuid"
 )
 
-// Store is an stores relevant data concerning the Task service
+// Store stores relevant data concerning the Task service
 type Store interface {
 	//Adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
 	//and DuplicateTaskError if a duplicate task id or display name is requested to be added.
