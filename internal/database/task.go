@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 	"uuid"
@@ -51,8 +52,16 @@ func (t *TaskStoreSqliteBridge) GetPredecessorTaskNames(projectId uuid.UUID, suc
 }
 
 // RemoveTask implements [task.Store].
+// Removes the task from and all dependency links to the removed task from the store.
+// RemoveTask returns TaskNotFoundError if taskId is not found.
 func (t *TaskStoreSqliteBridge) RemoveTask(taskId uuid.UUID) (*task.Task, error) {
-	panic("unimplemented")
+	result, err := t.queries.DeleteActivityById(context.Background(), taskId.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, task.NewTaskNotFoundError(taskId)
+		}
+	}
+	return task.NewTaskWithId(uuid.MustParse(result.ID), result.DispName, time.Duration(result.Duration)), nil
 }
 
 // UpdateTaskDisplayName implements [task.Store].
