@@ -16,20 +16,20 @@ func newMockStore() *mockStore {
 }
 
 type mockStore struct {
-	AddDependenciesCallback     func(dependencies []SuccessorPredecessorRelationshipIdPair) error
+	AddDependenciesCallback     func(projectId uuid.UUID, dependencies []SuccessorPredecessorRelationshipIdPair) error
 	FindAllDependenciesCallback func(projectId uuid.UUID) ([]Dependency, error)
-	RemoveDependenciesCallback  func(dependencies []SuccessorPredecessorIdPair) error
+	RemoveDependenciesCallback  func(projectId uuid.UUID, dependencies []SuccessorPredecessorIdPair) error
 	FindAllActivitiesCallback   func(projectId uuid.UUID) ([]Task, error)
 }
 
 // AddDependencies implements [Store].
-func (m *mockStore) AddDependencies(dependencies []SuccessorPredecessorRelationshipIdPair) error {
-	return m.AddDependenciesCallback(dependencies)
+func (m *mockStore) AddDependencies(projectId uuid.UUID, dependencies []SuccessorPredecessorRelationshipIdPair) error {
+	return m.AddDependenciesCallback(projectId, dependencies)
 }
 
 // RemoveDependencies implements [Store].
-func (m *mockStore) RemoveDependencies(dependencies []SuccessorPredecessorIdPair) error {
-	return m.RemoveDependenciesCallback(dependencies)
+func (m *mockStore) RemoveDependencies(projectId uuid.UUID, dependencies []SuccessorPredecessorIdPair) error {
+	return m.RemoveDependenciesCallback(projectId, dependencies)
 }
 
 // FindAllActivities implements [Store].
@@ -62,7 +62,10 @@ func TestUpdateDependencies(t *testing.T) {
 		}
 		return findAllDependenciesCallbackResult, nil
 	}
-	store.AddDependenciesCallback = func(dependencies []SuccessorPredecessorRelationshipIdPair) error {
+	store.AddDependenciesCallback = func(gotProjectId uuid.UUID, dependencies []SuccessorPredecessorRelationshipIdPair) error {
+		if got, want := gotProjectId, projectId; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
 		if len(dependencies) != 1 {
 			t.Fatalf("expected 1 dependency, got %v", len(dependencies))
 		}
@@ -75,7 +78,10 @@ func TestUpdateDependencies(t *testing.T) {
 		return nil
 	}
 
-	store.RemoveDependenciesCallback = func(dependencies []SuccessorPredecessorIdPair) error {
+	store.RemoveDependenciesCallback = func(gotProjectId uuid.UUID, dependencies []SuccessorPredecessorIdPair) error {
+		if got, want := gotProjectId, projectId; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
 		if len(dependencies) != 0 {
 			t.Fatalf("expected 0 dependency, got %v", len(dependencies))
 		}
@@ -125,7 +131,10 @@ func TestUpdateDependenciesWithCycle(t *testing.T) {
 		}
 		return []Dependency{{Successor: *task2, Predecessor: *task1, Relationship: FS}}, nil
 	}
-	store.AddDependenciesCallback = func(dependencies []SuccessorPredecessorRelationshipIdPair) error {
+	store.AddDependenciesCallback = func(gotProjectId uuid.UUID, dependencies []SuccessorPredecessorRelationshipIdPair) error {
+		if got, want := gotProjectId, projectId; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
 		if len(dependencies) != 1 {
 			t.Fatalf("expected 1 dependency, got %v", len(dependencies))
 		}
@@ -138,7 +147,10 @@ func TestUpdateDependenciesWithCycle(t *testing.T) {
 		return nil
 	}
 
-	store.RemoveDependenciesCallback = func(dependencies []SuccessorPredecessorIdPair) error {
+	store.RemoveDependenciesCallback = func(gotProjectId uuid.UUID, dependencies []SuccessorPredecessorIdPair) error {
+		if got, want := gotProjectId, projectId; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
 		if len(dependencies) != 0 {
 			t.Fatalf("expected 0 dependency, got %v", len(dependencies))
 		}

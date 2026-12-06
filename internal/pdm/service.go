@@ -116,7 +116,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 	}
 
 	//save new state to store
-	if err := s.store.RemoveDependencies(func() []SuccessorPredecessorIdPair {
+	if err := s.store.RemoveDependencies(projectId, func() []SuccessorPredecessorIdPair {
 		dependencies := []SuccessorPredecessorIdPair{}
 		for k := range taskIdToRemove {
 			dependencies = append(dependencies, SuccessorPredecessorIdPair{SuccessorId: successorTaskId, PredecessorId: k})
@@ -126,7 +126,7 @@ func (s *Service) UpdateDependencies(projectId uuid.UUID, successorTaskId uuid.U
 		return err
 	}
 
-	if err := s.store.AddDependencies(func() []SuccessorPredecessorRelationshipIdPair {
+	if err := s.store.AddDependencies(projectId, func() []SuccessorPredecessorRelationshipIdPair {
 		dependencies := []SuccessorPredecessorRelationshipIdPair{}
 		for k := range taskIdToAdd {
 			dependencies = append(dependencies, SuccessorPredecessorRelationshipIdPair{SuccessorId: successorTaskId, PredecessorId: k, Relationship: FS, Lag: 0})

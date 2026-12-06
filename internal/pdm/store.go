@@ -9,11 +9,13 @@ import (
 type Store interface {
 	//Removes the dependency between the successor task and predecessor task.
 	//RemoveDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.
-	RemoveDependencies(dependencies []SuccessorPredecessorIdPair) error
+	// and returns ProjectNotFoundError if projectId is not found.
+	RemoveDependencies(project uuid.UUID, dependencies []SuccessorPredecessorIdPair) error
 
 	//Adds a dependency between the successor task and predecessor task
 	//AddDependency returns TaskNotFoundError if successorTaskId or predecessorTaskId is not found.
-	AddDependencies(dependencies []SuccessorPredecessorRelationshipIdPair) error
+	// and returns ProjectNotFoundError if projectId is not found.
+	AddDependencies(project uuid.UUID, dependencies []SuccessorPredecessorRelationshipIdPair) error
 
 	//FindAllDependencies returns all dependencies associated with a projectId.
 	//FindAllDependencies returns ProjectNotFoundError if projectId is not found.
