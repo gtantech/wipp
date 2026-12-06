@@ -14,6 +14,10 @@ func (p *Project) Fields() *_project {
 
 func NewProject(displayName string) *Project {
 	id := uuid.NewV7()
+	return NewProjectWithId(id, displayName)
+}
+
+func NewProjectWithId(id uuid.UUID, displayName string) *Project {
 	return &Project{fields: &_project{Id: id, DisplayName: displayName}}
 }
 
