@@ -14,14 +14,14 @@ func newMockStore() *mockStore {
 }
 
 type mockStore struct {
-	AddProjectCallback               func(project *_project) (*Project, error)
+	AddProjectCallback               func(project *Project) (*Project, error)
 	FindAllProjectsCallback          func() ([]Project, error)
 	RemoveProjectCallback            func(projectId uuid.UUID) (*Project, error)
 	UpdateProjectDisplayNameCallback func(projectId uuid.UUID, displayName string) (string, error)
 }
 
 // AddProject implements [Store].
-func (m *mockStore) AddProject(project *_project) (*Project, error) {
+func (m *mockStore) AddProject(project *Project) (*Project, error) {
 	return m.AddProjectCallback(project)
 }
 
@@ -45,11 +45,11 @@ func TestProjectTask(t *testing.T) {
 	projectDisplayName := "test_name"
 	testProject := NewProject(projectDisplayName)
 
-	store.AddProjectCallback = func(task *_project) (*Project, error) {
-		if task.Id != testProject.Id {
-			t.Fatalf("got %v, want %v", task.Id, testProject.Id)
+	store.AddProjectCallback = func(task *Project) (*Project, error) {
+		if task.fields.Id != testProject.fields.Id {
+			t.Fatalf("got %v, want %v", task.fields.Id, testProject.fields.Id)
 		}
-		return &task.Project, nil
+		return task, nil
 	}
 
 	s := NewService(store)
@@ -60,7 +60,7 @@ func TestProjectTask(t *testing.T) {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := *p, testProject.Project; got != want {
+	if got, want := p, testProject; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
@@ -71,22 +71,22 @@ func TestRemoveProject(t *testing.T) {
 	testProject := NewProject(projectDisplayName)
 
 	store.RemoveProjectCallback = func(gotProjectId uuid.UUID) (*Project, error) {
-		if gotProjectId != testProject.Id {
-			t.Fatalf("got %v, want %v", gotProjectId, testProject.Id)
+		if gotProjectId != testProject.fields.Id {
+			t.Fatalf("got %v, want %v", gotProjectId, testProject.fields.Id)
 		}
-		return &testProject.Project, nil
+		return testProject, nil
 
 	}
 
 	s := NewService(store)
 
-	task, err := s.RemoveProject(testProject.Id)
+	task, err := s.RemoveProject(testProject.fields.Id)
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := *task, testProject.Project; got != want {
+	if got, want := task, testProject; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
@@ -95,7 +95,7 @@ func TestFindAllTasks(t *testing.T) {
 	store := newMockStore()
 	projects := []Project{}
 	for i := range 3 {
-		projects = append(projects, Project{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i)})
+		projects = append(projects, Project{fields: &_project{Id: uuid.New(), DisplayName: fmt.Sprintf("test_name_%v", i)}})
 	}
 
 	store.FindAllProjectsCallback = func() ([]Project, error) {
@@ -127,24 +127,24 @@ func TestUpdateProjectDisplayName(t *testing.T) {
 	testProject := NewProject(projectDisplayName)
 
 	store.UpdateProjectDisplayNameCallback = func(projectId uuid.UUID, displayName string) (string, error) {
-		if projectId != testProject.Id {
-			t.Fatalf("got %v, want %v", projectId, testProject.Id)
+		if projectId != testProject.fields.Id {
+			t.Fatalf("got %v, want %v", projectId, testProject.fields.Id)
 		}
-		if displayName != testProject.DisplayName {
-			t.Fatalf("got %v, want %v", displayName, testProject.DisplayName)
+		if displayName != testProject.fields.DisplayName {
+			t.Fatalf("got %v, want %v", displayName, testProject.fields.DisplayName)
 		}
 		return displayName, nil
 	}
 
 	s := NewService(store)
 
-	name, err := s.UpdateProjectDisplayName(testProject.Id, testProject.DisplayName)
+	name, err := s.UpdateProjectDisplayName(testProject.fields.Id, testProject.fields.DisplayName)
 
 	if err != nil {
 		t.Fatalf("unexpected error occurred: %v", err)
 	}
 
-	if got, want := name, testProject.DisplayName; got != want {
+	if got, want := name, testProject.fields.DisplayName; got != want {
 		t.Errorf("expected %+v, got %+v", got, want)
 	}
 }
