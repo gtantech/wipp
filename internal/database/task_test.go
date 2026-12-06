@@ -6,13 +6,36 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/gtantech/wipp/internal/database/sqlite"
 	"github.com/gtantech/wipp/internal/project"
 	"github.com/gtantech/wipp/internal/task"
 )
 
-func createTaskStoreWithProjects(t *testing.T, projects []project.Project) []task.Store
+func createTaskStoreWithProjects(t *testing.T, projects []project.Project) []task.Store {
+	t.Helper()
+	sqliteDb := sqlite.NewSQLiteDb(":memory:?_foreign_keys=on")
+	for _, p := range projects {
+		fields := p.Fields()
+		sqliteDb.Exec("INSERT INTO projects (id, disp_name) VALUES (?, ?)", fields.Id, fields.DisplayName)
+	}
+	return []task.Store{
+		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
+	}
+}
 
-func createTaskStoreWithProjectAndTasks(t *testing.T, project project.Project, tasks []task.Task) []task.Store
+func createTaskStoreWithProjectAndTasks(t *testing.T, project project.Project, tasks []task.Task) []task.Store {
+	t.Helper()
+	sqliteDb := sqlite.NewSQLiteDb(":memory:?_foreign_keys=on")
+	projectFields := project.Fields()
+	sqliteDb.Exec("INSERT INTO projects (id, disp_name) VALUES (?, ?)", projectFields.Id, projectFields.DisplayName)
+	for _, t := range tasks {
+		fields := t.Fields()
+		sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", fields.Id, projectFields.Id, fields.DisplayName, int64(fields.Duration))
+	}
+	return []task.Store{
+		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
+	}
+}
 
 func TestTaskStore(t *testing.T) {
 	t.Run("AddTask", func(t *testing.T) {
