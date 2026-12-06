@@ -18,7 +18,7 @@ type Service struct {
 
 // AddTask adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
 // and DuplicateTaskError if a duplicate task id or display name is requested to be added.
-func (s *Service) AddTask(projectId uuid.UUID, task *_task) (*Task, error) {
+func (s *Service) AddTask(projectId uuid.UUID, task *Task) (*Task, error) {
 	t, err := s.store.AddTask(projectId, task)
 	if err != nil {
 		return nil, err

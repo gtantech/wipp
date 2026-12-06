@@ -9,7 +9,7 @@ import (
 type Store interface {
 	//Adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
 	//and DuplicateTaskError if a duplicate task id or display name is requested to be added.
-	AddTask(projectId uuid.UUID, task *_task) (*Task, error)
+	AddTask(projectId uuid.UUID, task *Task) (*Task, error)
 
 	//Removes the task from and all dependency links to the removed task from the store.
 	//RemoveTask returns TaskNotFoundError if taskId is not found.
