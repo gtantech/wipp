@@ -36,6 +36,18 @@ func createTaskStoreWithProjectAndTasks(t *testing.T, project project.Project, t
 		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
 	}
 }
+func createTaskStoreFromDependency(t *testing.T, project project.Project, predecessorId uuid.UUID, predecessorName string, successorId uuid.UUID, successorName string) []task.Store {
+	t.Helper()
+	sqliteDb := sqlite.NewSQLiteDb(":memory:?_foreign_keys=on")
+	projectFields := project.Fields()
+	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", predecessorId, projectFields.Id, predecessorName, 0)
+	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", successorId, projectFields.Id, successorName, 0)
+	sqliteDb.Exec("INSERT INTO dependencies (id, project_id, relationship, predecessor_activity_id, successor_activity_id, lag) VALUES (?, ?, ?, ?, ?, ?)",
+		uuid.New(), projectFields.Id, "FS", predecessorId.String(), successorId.String(), 0)
+	return []task.Store{
+		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
+	}
+}
 
 func TestTaskStore(t *testing.T) {
 	t.Run("AddTask", func(t *testing.T) {
