@@ -95,5 +95,11 @@ func (t *TaskStoreSqliteBridge) UpdateTaskDisplayName(taskId uuid.UUID, displayN
 
 // UpdateTaskDuration implements [task.Store].
 func (t *TaskStoreSqliteBridge) UpdateTaskDuration(taskId uuid.UUID, duration time.Duration) (time.Duration, error) {
-	panic("unimplemented")
+	result, err := t.queries.UpdateActivityDuration(context.Background(), sqlitedb.UpdateActivityDurationParams{ID: taskId.String(), Duration: int64(duration)})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, task.NewTaskNotFoundError(taskId)
+		}
+	}
+	return time.Duration(result.Duration), nil
 }
