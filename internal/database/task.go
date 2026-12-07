@@ -65,8 +65,46 @@ func (t *TaskStoreSqliteBridge) FindAllTasks(projectId uuid.UUID) ([]task.Task, 
 }
 
 // GetPredecessorTaskNames implements [task.Store].
+// GetPredecessorTaskNames returns all task names associated with the projectId. The key for the returned map is each element of successorTaskIds.
+// GetPredecessorTaskNames returns ProjectNotFoundError if projectId is not found and TaskNotFoundError if taskId is not found.
 func (t *TaskStoreSqliteBridge) GetPredecessorTaskNames(projectId uuid.UUID, successorTaskIds []uuid.UUID) (map[uuid.UUID][]string, error) {
-	panic("unimplemented")
+	_, err := t.queries.FindProjectById(context.Background(), projectId.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, task.NewProjectNotFoundError(projectId)
+	}
+
+	successorResult, err := t.FindAllTasks(projectId)
+	if err != nil {
+		return nil, err
+	}
+	successorsMap := make(map[uuid.UUID]struct{})
+	for _, sr := range successorResult {
+		successorsMap[sr.Fields().Id] = struct{}{}
+	}
+
+	for _, successorId := range successorTaskIds {
+		if _, ok := successorsMap[successorId]; !ok {
+			return nil, task.NewTaskNotFoundError(successorId)
+		}
+	}
+
+	predecessorsMap := make(map[uuid.UUID][]string)
+	for _, id := range successorTaskIds {
+		predecessorsMap[id] = []string{}
+	}
+	result, err := t.queries.FindAllPredecessorNamesByProjectId(context.Background(), projectId.String())
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	for _, dependency := range result {
+		id := uuid.MustParse(dependency.SuccessorActivityID)
+		if _, ok := predecessorsMap[id]; ok {
+			predecessorsMap[id] = append(predecessorsMap[id], dependency.PredecessorActivityName)
+		}
+	}
+	return predecessorsMap, nil
 }
 
 // RemoveTask implements [task.Store].
