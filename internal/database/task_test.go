@@ -40,6 +40,7 @@ func createTaskStoreFromDependency(t *testing.T, project project.Project, predec
 	t.Helper()
 	sqliteDb := sqlite.NewSQLiteDb(":memory:?_foreign_keys=on")
 	projectFields := project.Fields()
+	sqliteDb.Exec("INSERT INTO projects (id, disp_name) VALUES (?, ?)", projectFields.Id, projectFields.DisplayName)
 	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", predecessorId, projectFields.Id, predecessorName, 0)
 	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", successorId, projectFields.Id, successorName, 0)
 	sqliteDb.Exec("INSERT INTO dependencies (id, project_id, relationship, predecessor_activity_id, successor_activity_id, lag) VALUES (?, ?, ?, ?, ?, ?)",
