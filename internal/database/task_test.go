@@ -36,6 +36,19 @@ func createTaskStoreWithProjectAndTasks(t *testing.T, project project.Project, t
 		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
 	}
 }
+func createTaskStoreFromDependency(t *testing.T, project project.Project, predecessorId uuid.UUID, predecessorName string, successorId uuid.UUID, successorName string) []task.Store {
+	t.Helper()
+	sqliteDb := sqlite.NewSQLiteDb(":memory:?_foreign_keys=on")
+	projectFields := project.Fields()
+	sqliteDb.Exec("INSERT INTO projects (id, disp_name) VALUES (?, ?)", projectFields.Id, projectFields.DisplayName)
+	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", predecessorId, projectFields.Id, predecessorName, 0)
+	sqliteDb.Exec("INSERT INTO activities (id, project_id, disp_name, duration) VALUES (?, ?, ?, ?)", successorId, projectFields.Id, successorName, 0)
+	sqliteDb.Exec("INSERT INTO dependencies (id, project_id, relationship, predecessor_activity_id, successor_activity_id, lag) VALUES (?, ?, ?, ?, ?, ?)",
+		uuid.New(), projectFields.Id, "FS", predecessorId.String(), successorId.String(), 0)
+	return []task.Store{
+		NewTaskStoreSqliteBridge(sqlite.New(sqliteDb)),
+	}
+}
 
 func TestTaskStore(t *testing.T) {
 	t.Run("AddTask", func(t *testing.T) {
@@ -378,6 +391,104 @@ func TestTaskStore(t *testing.T) {
 					}
 				} else {
 					t.Fatalf("expected error thrown for store at index: %v.", i)
+				}
+			}
+		})
+	})
+
+	t.Run("GetPredecessorTaskNames", func(t *testing.T) {
+		t.Run("GetPredecessorTaskNamesWithNoErr", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			predecessorId := uuid.New()
+			predecessorName := "predecessor"
+			successorName := "successor"
+			successorId := uuid.New()
+			stores := createTaskStoreFromDependency(t, *p, predecessorId, predecessorName, successorId, successorName)
+
+			for i, store := range stores {
+				result, err := store.GetPredecessorTaskNames(p.Fields().Id, []uuid.UUID{successorId})
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v. Encountered err: %v", i, err)
+				}
+				if got, want := len(result), 1; got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+				if got, want := len(result[successorId]), 1; got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+				if got, want := result[successorId][0], predecessorName; got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+
+		t.Run("GetPredecessorTaskNamesWithNoErrEmptyStore", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.New()
+			taskName := "test_name1"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			tasks := []task.Task{*tk}
+			stores := createTaskStoreWithProjectAndTasks(t, *p, tasks)
+
+			for i, store := range stores {
+				result, err := store.GetPredecessorTaskNames(p.Fields().Id, []uuid.UUID{tk.Fields().Id})
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v. Encountered err: %v", i, err)
+				}
+				if got, want := len(result), 1; got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+				if got, want := len(result[tk.Fields().Id]), 0; got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+
+		t.Run("GetPredecessorTaskNamesWithProjectNotFoundErr", func(t *testing.T) {
+			p := project.NewProjectWithId(uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1"), "test_name")
+			predecessorId := uuid.New()
+			predecessorName := "predecessor"
+			successorName := "successor"
+			successorId := uuid.New()
+			stores := createTaskStoreFromDependency(t, *p, predecessorId, predecessorName, successorId, successorName)
+
+			for i, store := range stores {
+				projectQueryId := uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4")
+				if _, err := store.GetPredecessorTaskNames(projectQueryId, []uuid.UUID{successorId}); err != nil {
+					var e *task.ProjectNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected project not found error to be thrown for store at index: %v, got %v", i, err)
+					}
+					if e.Id != projectQueryId {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, projectQueryId)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
+				}
+			}
+		})
+
+		t.Run("GetPredecessorTaskNamesWithTaskNotFoundErr", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			predecessorId := uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1")
+			predecessorName := "predecessor"
+			successorName := "successor"
+			successorId := uuid.MustParse("ef62faa8-7691-4fa1-91b1-29084b1c118d")
+			stores := createTaskStoreFromDependency(t, *p, predecessorId, predecessorName, successorId, successorName)
+
+			for i, store := range stores {
+				taskQueryId := uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4")
+				if _, err := store.GetPredecessorTaskNames(p.Fields().Id, []uuid.UUID{taskQueryId}); err != nil {
+					var e *task.TaskNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected task not found error to be thrown for store at index: %v, got %v", i, err)
+					}
+					if e.Id != taskQueryId {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, taskQueryId)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v", i)
 				}
 			}
 		})
