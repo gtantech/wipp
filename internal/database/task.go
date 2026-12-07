@@ -23,6 +23,8 @@ type TaskStoreSqliteBridge struct {
 }
 
 // AddTask implements [task.Store].
+// Adds the task to the store. AddTask returns ProjectNotFoundError if projectId is not found
+// and DuplicateTaskError if a duplicate task id or display name is requested to be added.
 func (t *TaskStoreSqliteBridge) AddTask(projectId uuid.UUID, tk *task.Task) (*task.Task, error) {
 	taskFields := tk.Fields()
 	result, err := t.queries.InsertActivity(context.Background(), sqlitedb.InsertActivityParams{ID: taskFields.Id.String(), ProjectID: projectId.String(), DispName: taskFields.DisplayName, Duration: int64(taskFields.Duration)})
