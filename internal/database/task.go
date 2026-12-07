@@ -83,6 +83,8 @@ func (t *TaskStoreSqliteBridge) RemoveTask(taskId uuid.UUID) (*task.Task, error)
 }
 
 // UpdateTaskDisplayName implements [task.Store].
+// UpdateTaskDisplayName updates the display name of the task.
+// UpdateTaskDisplayName returns TaskNotFoundError if taskId is not found.
 func (t *TaskStoreSqliteBridge) UpdateTaskDisplayName(taskId uuid.UUID, displayName string) (string, error) {
 	result, err := t.queries.UpdateActivityName(context.Background(), sqlitedb.UpdateActivityNameParams{ID: taskId.String(), DispName: displayName})
 	if err != nil {
@@ -94,6 +96,8 @@ func (t *TaskStoreSqliteBridge) UpdateTaskDisplayName(taskId uuid.UUID, displayN
 }
 
 // UpdateTaskDuration implements [task.Store].
+// UpdateTaskDuration updates the duration of the task.
+// UpdateTaskDuration returns TaskNotFoundError if taskId is not found.
 func (t *TaskStoreSqliteBridge) UpdateTaskDuration(taskId uuid.UUID, duration time.Duration) (time.Duration, error) {
 	result, err := t.queries.UpdateActivityDuration(context.Background(), sqlitedb.UpdateActivityDurationParams{ID: taskId.String(), Duration: int64(duration)})
 	if err != nil {
