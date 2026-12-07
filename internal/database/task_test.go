@@ -200,4 +200,68 @@ func TestTaskStore(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("FindAllTasks", func(t *testing.T) {
+		t.Run("FindAllTasksNoErr", func(t *testing.T) {
+			p := project.NewProject("test_name")
+			taskId := uuid.New()
+			taskId2 := uuid.New()
+			taskName := "test_name1"
+			taskName2 := "test_name2"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			tk2 := task.NewTaskWithId(taskId2, taskName2, taskDuration)
+			tasks := []task.Task{*tk, *tk2}
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, tasks) {
+				result, err := store.FindAllTasks(p.Fields().Id)
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := *result[0].Fields(), *tk.Fields(); got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+				if got, want := *result[1].Fields(), *tk2.Fields(); got != want {
+					t.Fatalf("got %+v, want %+v for result from store at index: %v", got, want, i)
+				}
+			}
+		})
+
+		t.Run("FindAllTasksProjectNotFoundErr", func(t *testing.T) {
+			p := project.NewProjectWithId(uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1"), "test_name")
+			taskId := uuid.New()
+			taskName := "test_name1"
+			taskDuration := 5 * time.Minute
+			tk := task.NewTaskWithId(taskId, taskName, taskDuration)
+			tasks := []task.Task{*tk}
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, tasks) {
+				projectQueryId := uuid.MustParse("070d6176-15fe-45d3-a56e-9ccaffca64f4")
+				if _, err := store.FindAllTasks(projectQueryId); err != nil {
+					var e *task.ProjectNotFoundError
+					if !errors.As(err, &e) {
+						t.Fatalf("expected project not found error to be thrown for store at index: %v", i)
+					}
+					if e.Id != projectQueryId {
+						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, projectQueryId)
+					}
+				} else {
+					t.Fatalf("expected error thrown for store at index: %v.", i)
+				}
+			}
+		})
+
+		t.Run("FindAllTasksProjectEmptyStore", func(t *testing.T) {
+			p := project.NewProjectWithId(uuid.MustParse("714e78fd-e8a7-4cf8-ad12-641ec1aa60c1"), "test_name")
+			tasks := []task.Task{}
+			for i, store := range createTaskStoreWithProjectAndTasks(t, *p, tasks) {
+				projectQueryId := p.Fields().Id
+				result, err := store.FindAllTasks(projectQueryId)
+				if err != nil {
+					t.Fatalf("unexpected error thrown for store at index: %v", i)
+				}
+				if got, want := len(result), 0; got != want {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+			}
+		})
+	})
 }

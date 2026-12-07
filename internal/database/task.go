@@ -42,8 +42,24 @@ func (t *TaskStoreSqliteBridge) AddTask(projectId uuid.UUID, tk *task.Task) (*ta
 }
 
 // FindAllTasks implements [task.Store].
+// FindAllTasks returns all tasks associated with the projectId.
+// FindAllTasks returns ProjectNotFoundError if projectId is not found.
 func (t *TaskStoreSqliteBridge) FindAllTasks(projectId uuid.UUID) ([]task.Task, error) {
-	panic("unimplemented")
+	results, err := t.queries.FindAllActivitiesByProject(context.Background(), projectId.String())
+	if err != nil {
+		panic(err)
+	}
+	if len(results) == 0 {
+		if _, pErr := t.queries.FindProjectById(context.Background(), projectId.String()); errors.Is(pErr, sql.ErrNoRows) {
+			return nil, task.NewProjectNotFoundError(projectId)
+		}
+	}
+	tasks := make([]task.Task, len(results))
+
+	for i, tk := range results {
+		tasks[i] = *task.NewTaskWithId(uuid.MustParse(tk.ID), tk.DispName, time.Duration(tk.Duration))
+	}
+	return tasks, nil
 }
 
 // GetPredecessorTaskNames implements [task.Store].
