@@ -124,7 +124,7 @@ func TestTaskStore(t *testing.T) {
 				if _, err := store.AddTask(p2Id, tk); err != nil {
 					var e *task.ProjectNotFoundError
 					if !errors.As(err, &e) {
-						t.Fatalf("expected duplicate task error to be thrown for store at index: %v", i)
+						t.Fatalf("expected project not found error to be thrown for store at index: %v", i)
 					}
 					if e.Id != p2Id {
 						t.Fatalf("unexpected id in err thrown for store at index: %v. Got %v, want %v", i, e.Id, p2Id)
